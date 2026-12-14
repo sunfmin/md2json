@@ -34,6 +34,8 @@ Constraints from the existing module:
 
 7. **GitHub-hosted runners.** `ubuntu-latest` for linux/* + windows cross-compile + checksums + release publish; `macos-14` for darwin/* (the only runner family with an Apple Silicon host that can actually exec a darwin/arm64 binary). No self-hosted runners in v1.
 
+8. **The Homebrew formula is rendered by `packaging/release.sh`, the one place its text, desc among it, is written from.** The workflow's `bump-homebrew` job runs `packaging/release.sh formula <tag> SHA256SUMS` and pushes the result to `sunfmin/homebrew-tap`. The script refuses a desc that is empty, over Homebrew's 80 characters, starts with the tool's name, says `binary` or `parses a command`, or ends with a period, and never marks the formula `# audience: agent`: the repo holds no agent skill. Its `dry-run [<desc>]` renders the formula without a release. factorium cuts the repo (`factorium.toml`'s `[cut]`): `packaging/release.sh cut <vX.Y.Z>` pushes the tag, waits for this workflow's run on it, and checks the tap carries the version.
+
 ## Consequences
 
 - **Positive (no Apple toolchain required for darwin builds when cross-compiling on Linux).** `CGO_ENABLED=0` + internal linker means a Linux runner can produce a darwin binary without `osxcross` or a real macOS host. The current workflow uses `macos-14` for darwin so we *can* smoke-test natively, but if smoke is ever relaxed, the build itself is portable across all runner OSes.
@@ -47,12 +49,12 @@ Constraints from the existing module:
 - `.github/workflows/release.yml` — the workflow this ADR pins.
 - `internal/cli/version.go` — the package var stamped by ldflags.
 - `release_workflow_test.go` — structural assertions on the workflow.
+- `packaging/release.sh`, `release_script_test.go` — the formula, its desc check, and the cut.
 - CONTEXT.md "Distribution" — pins the five-platform set + the `go install` install path.
 - PRD US 31–32 — the user-facing install paths the workflow makes real.
 
 ## Out of scope (post-v1)
 
-- Homebrew tap (CONTEXT.md "Distribution" defers it).
 - Code-signing / notarization for macOS releases (Apple Developer Program enrollment required; not v1).
 - Authenticode signing for the Windows binary.
 - A reproducible-builds attestation (SLSA-3+) — interesting but heavier than v1's scope.
