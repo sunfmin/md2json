@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Negative (transitive TOML import).** Pulling `go.abhg.dev/goldmark/frontmatter` pulls `github.com/BurntSushi/toml` transitively because the library's `format.go` references the TOML format at package-init time even though we never construct it.",
+  "source": "docs/adr/0002-goldmark-extension-libraries.md:29",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

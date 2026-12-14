@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The workflow's `bump-homebrew` job runs `packaging/release.sh formula <tag> SHA256SUMS` and pushes the result to `sunfmin/homebrew-tap`. The script refuses a desc that is empty, over Homebrew's 80 characters, starts with the tool's name, says `binary` or `parses a command`, or ends with a period, and never marks the formula `# audience: agent`: the repo holds no agent skill.",
+  "source": "docs/adr/0003-release-pipeline.md:37",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

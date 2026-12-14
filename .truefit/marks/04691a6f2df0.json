@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`-trimpath` strips the host filesystem path from every binary so two CI runs on different runners produce byte-identical binaries (modulo embedded build-time strings like the version stamp). `-s -w` strips the symbol table and DWARF debug info, shrinking the binary by ~30 % without affecting runtime behavior (no panics-with-line-numbers in production use — error messages are constructed by `cli`, not by the Go runtime).",
+  "source": "docs/adr/0003-release-pipeline.md:25",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

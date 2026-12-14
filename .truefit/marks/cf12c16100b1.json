@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Positive (lossiness set unchanged).** The library emits exactly `*ast.InlineMath` and `*ast.Math` within this Run's scope; both have first-class mdast targets.",
+  "source": "docs/adr/0004-math-extension-library.md:39",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

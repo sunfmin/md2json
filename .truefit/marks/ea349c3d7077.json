@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "`position.column` counts UTF-8 code points within the normalized line.",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:32",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

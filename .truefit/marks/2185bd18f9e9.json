@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Probe clone: `<product_dir>/.rundays/2026-05-23-add-support-for-all-math-related/probe/goldmark-mathjax/` — `block.go`, `inline.go`, `block_node.go`, `mathjax_test.go`. This is the source-of-truth for every \"the library does X\" claim in this ADR; future-maintainer reading this ADR can re-verify any Decision against the cited file:line ranges.",
+  "source": "docs/adr/0004-math-extension-library.md:61",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

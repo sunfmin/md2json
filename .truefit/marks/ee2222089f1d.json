@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "PRD fixture #4a pins the convergence trace on `$5 and $x$` (in this specific input, library + post-pass and pure remark-math converge by accident of the library's `line[i+1] != '$'` yield-to-longer-run check); PRD fixture #4b pins the divergence trace on `$ 5 and $x$` (leading-whitespace opener — library greedy-matches across the would-be valid inner `$x$` span, the demote-only post-pass cannot recover the inner match). A future Run may swap to recursive rescan if downstream consumers report regressions; until then the divergence is bounded and observable.",
+  "source": "docs/adr/0004-math-extension-library.md:45",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

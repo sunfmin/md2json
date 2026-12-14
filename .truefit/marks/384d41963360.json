@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Because every transitive dependency is pure Go, the resulting binary on Linux is fully static under the default `internal` linkmode; on macOS and Windows the binary has no external dependencies beyond the OS-supplied libc/syscalls, which is the standard meaning of \"no required runtime beyond the OS\" for those platforms.",
+  "source": "docs/adr/0003-release-pipeline.md:23",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

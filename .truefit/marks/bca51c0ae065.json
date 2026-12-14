@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "This is the second library-behavior-specific compensation in `translate` (alongside the unclosed-`$$` predicate in Decision 5); both are deterministic, source-byte-driven, and covered by explicit fixtures (PRD fixtures #3, #4a, #4b, #5). The post-pass is demote-only — a recursive-rescan or library-swap alternative would yield byte-identical remark-math fidelity at the cost of higher code surface and lost bounded-delegation posture (PO ratified the trade in the triggered-grill Round 1 A1).",
+  "source": "docs/adr/0004-math-extension-library.md:43",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "These implementation-detail names live in this ADR; they do not appear in CONTEXT.md (which speaks only the wire contract).",
+  "source": "docs/adr/0004-math-extension-library.md:27",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "CONTEXT.md `Markdown (input)` and `Frontmatter` entries — pin the enabled extension set and YAML-only frontmatter.",
+  "source": "docs/adr/0002-goldmark-extension-libraries.md:43",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

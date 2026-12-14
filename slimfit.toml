@@ -1,0 +1,11 @@
+[[suite]]
+name = "go"
+preset = "go"
+root = "."
+
+[check]
+coverage_slack = 1
+growth_allowance = 50
+# Mutants run at the promotion, over every landing since: a landing waits
+# for its fast gate only (`slimfit help factorium`).
+mutants_target = "origin/main"

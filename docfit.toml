@@ -1,0 +1,8 @@
+# What docfit holds this repo's documents to (`docfit --help`). .rundays/ is
+# the record of the runs that built md2json, kept as written, not documents.
+ignore = [".rundays/**", "testdata/**"]
+
+[documents]
+"CONTEXT.md" = "glossary"
+"README.md" = "readme"
+"docs/adr/*.md" = "adr"

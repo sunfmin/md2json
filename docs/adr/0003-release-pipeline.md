@@ -34,7 +34,11 @@ Constraints from the existing module:
 
 7. **GitHub-hosted runners.** `ubuntu-latest` for linux/* + windows cross-compile + checksums + release publish; `macos-14` for darwin/* (the only runner family with an Apple Silicon host that can actually exec a darwin/arm64 binary). No self-hosted runners in v1.
 
-8. **The Homebrew formula is rendered by `packaging/release.sh`, the one place its text, desc among it, is written from.** The workflow's `bump-homebrew` job runs `packaging/release.sh formula <tag> SHA256SUMS` and pushes the result to `sunfmin/homebrew-tap`. The script refuses a desc that is empty, over Homebrew's 80 characters, starts with the tool's name, says `binary` or `parses a command`, or ends with a period, and never marks the formula `# audience: agent`: the repo holds no agent skill. Its `dry-run [<desc>]` renders the formula without a release. factorium cuts the repo (`factorium.toml`'s `[cut]`): `packaging/release.sh cut <vX.Y.Z>` pushes the tag, waits for this workflow's run on it, and checks the tap carries the version.
+8. **The Homebrew formula is rendered by `packaging/release.sh`, the one place its text, desc among it, is written from.** The workflow's `bump-homebrew` job runs `packaging/release.sh formula <tag> SHA256SUMS` and pushes the result to `sunfmin/homebrew-tap`; `packaging/release.sh dry-run [<desc>]` renders it without a release.
+
+   The script refuses a desc that is empty, over Homebrew's 80 characters, starts with the tool's name, says `binary` or `parses a command`, or ends with a period. It never marks the formula `# audience: agent`: the repo holds no agent skill.
+
+   factorium cuts the repo (the `[cut]` of `factorium.toml`): `packaging/release.sh cut <vX.Y.Z>` pushes the tag, waits for this workflow's run on it, and checks the tap carries the version.
 
 ## Consequences
 

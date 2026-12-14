@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Mitigated by `go vet ./...` + `go test ./...` on linux/amd64 (which already exercises the same code paths) and by the fact that the binaries are pure-Go cross-compiles (no platform-specific build tag in the module, no syscalls that vary by OS — `os.Stdin/Stdout/Stderr` are the only OS-touching surface and Go's stdlib handles them portably).",
+  "source": "docs/adr/0003-release-pipeline.md:43",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Positive (TOML excluded by construction).** The frontmatter library's `Formats` field is the exact knob for \"YAML only, no TOML.\"",
+  "source": "docs/adr/0002-goldmark-extension-libraries.md:28",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

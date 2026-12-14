@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The demoted text then coalesces with adjacent `text` siblings via the existing sibling-coalescing logic at `internal/translate/translate.go:225-231` (offset-contiguity check, ~7-line tight loop). Code surface: ~30 LoC inside `translate`. Demote-only — the post-pass never re-promotes, never re-scans the demoted range for a later valid match (re-parsing inside the demoted range is not available without re-invoking goldmark). This routing was ratified by PO in the triggered-grill Round 1 A1 (branch (c)) as the most contained remediation: no library swap, no inline-parser fork, no CONTEXT.md rewrite of the three predicate checks.",
+  "source": "docs/adr/0004-math-extension-library.md:25",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

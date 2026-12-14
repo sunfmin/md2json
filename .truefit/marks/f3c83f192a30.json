@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Two new mdast node types (`inlineMath`, `math`) and one new optional field (`meta` on `math`, always `null` in v1.x) are entering the closed `mdast node-set v1`. goldmark itself does not ship a math extension; ADR-0002's \"Out of scope (post-v1)\" line `Math ($...$, $$...$$) extensions.",
+  "source": "docs/adr/0004-math-extension-library.md:9",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

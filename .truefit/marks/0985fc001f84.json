@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "It never marks the formula `# audience: agent`: the repo holds no agent skill.",
+  "source": "docs/adr/0003-release-pipeline.md:39",
+  "why": "a behaviour of the release script, tied to its test"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Scope restriction: this compensation covers only the no-internal-blank-line shape.**",
+  "source": "docs/adr/0004-math-extension-library.md:29",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

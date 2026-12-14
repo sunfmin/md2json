@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`github.com/litao91/goldmark-mathjax`. Wired through `parse.New` as a single extension value, ignoring the library's `Renderer` (md2json never emits HTML; same pattern as GFM / footnote / frontmatter in ADR-0002).",
+  "source": "docs/adr/0004-math-extension-library.md:21",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

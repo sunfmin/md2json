@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Decider: PO (library identity ratified in grill-0 Round 2; Decision 3 currency-rule routing ratified in the triggered-grill Round 1 A1 of the `add-support-for-all-math-related` Run, branch (c) translate-layer demote-only post-pass)",
+  "source": "docs/adr/0004-math-extension-library.md:5",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}
