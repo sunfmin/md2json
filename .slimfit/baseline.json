@@ -1,21 +1,21 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2168,
-      "test_lines": 3420,
-      "tests": 104,
+      "prod_lines": 2160,
+      "test_lines": 3477,
+      "tests": 109,
       "failures": 0,
       "test_seconds": 8.49,
-      "covered_lines": 987,
-      "uncovered_lines": 120
+      "covered_lines": 1017,
+      "uncovered_lines": 83
     }
   },
   "loosened": [],
   "kept": [],
   "measured": {
     "go": {
-      "uncovered_lines": 120,
-      "test_seconds": 8.49
+      "uncovered_lines": 83,
+      "test_seconds": 9.307
     }
   }
 }
