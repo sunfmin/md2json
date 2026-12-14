@@ -538,3 +538,16 @@ func TestInvalidFrontmatterReportsSourceLine(t *testing.T) {
 		t.Errorf("got stdout %q, stderr %q, exit %d; want stderr %q, exit 1", stdout, stderr, exit, want)
 	}
 }
+
+// After `--`, an argument that looks like a flag is the input file's path.
+func TestDoubleDashMakesFlagLikeArgumentAPath(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("--pretty", []byte("# h\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout, stderr, exit := run(t, []string{"md2json", "--no-position", "--", "--pretty"}, "")
+	want := `{"frontmatter":null,"ast":{"type":"root","children":[{"type":"heading","depth":1,"children":[{"type":"text","value":"h"}]}]}}`
+	if stdout != want || stderr != "" || exit != 0 {
+		t.Errorf("got stdout %q, stderr %q, exit %d; want stdout %q", stdout, stderr, exit, want)
+	}
+}
