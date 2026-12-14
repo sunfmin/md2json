@@ -5,12 +5,12 @@
 //
 // Key ordering per CONTEXT.md "JSON envelope" and the PRD's pretty-print
 // compose rule:
-//   1. `type` first
-//   2. type-specific fields in their declared order (e.g. `depth` on heading,
-//      `value` on text/code, `ordered`/`start`/`spread` on list) — not exercised
-//      at S03 since only `root` is emitted
-//   3. `children`
-//   4. `position` if present (dropped uniformly under --no-position)
+//  1. `type` first
+//  2. type-specific fields in their declared order (e.g. `depth` on heading,
+//     `value` on text/code, `ordered`/`start`/`spread` on list) — not exercised
+//     at S03 since only `root` is emitted
+//  3. `children`
+//  4. `position` if present (dropped uniformly under --no-position)
 //
 // Default mode is compact (single-line, no trailing newline). `--pretty` is
 // owned by a later slice; this module only ships the compact path at S03.
@@ -116,12 +116,12 @@ func writeJSONValue(buf *bytes.Buffer, v any) error {
 }
 
 // writeNode emits a single mdast node with the v1 key ordering:
-//   1. `type` first
-//   2. type-specific fields in their canonical order (`depth` on heading,
-//      `value` on text/inlineCode/code/html, etc.)
-//   3. `children` (for container nodes; absent on value-only leaf nodes
-//      like `text` since mdast leaves don't carry an empty children array)
-//   4. `position` (dropped uniformly under --no-position)
+//  1. `type` first
+//  2. type-specific fields in their canonical order (`depth` on heading,
+//     `value` on text/inlineCode/code/html, etc.)
+//  3. `children` (for container nodes; absent on value-only leaf nodes
+//     like `text` since mdast leaves don't carry an empty children array)
+//  4. `position` (dropped uniformly under --no-position)
 //
 // The container-vs-leaf decision is driven by the node Type: `text` is a
 // leaf (no children key); everything else translate emits at S04 is a

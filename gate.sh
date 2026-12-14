@@ -3,8 +3,9 @@
 # landing (factorium.toml's [gate] fast); run it yourself before handing in.
 set -eu
 cd "$(dirname "$0")"
-# Go's own checks: every file gofmt'd, go vet clean.
-unformatted=$(gofmt -l $(git ls-files '*.go'))
+# Go's own checks: every file of the module gofmt'd (.rundays/ holds
+# copies of other projects' code, which go ignores too), go vet clean.
+unformatted=$(gofmt -l $(git ls-files '*.go' ':!:.rundays/**'))
 if [ -n "$unformatted" ]; then
     echo "gate: gofmt -w these: $unformatted" >&2
     exit 1

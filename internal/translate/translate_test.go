@@ -1214,6 +1214,7 @@ func TestTranslateDisplayMathPreservesMhchemValue(t *testing.T) {
 //   - (i)  src[opener_pos+1] = src[10] = '5' → PASS.
 //   - (ii) src[closer_pos-1] = src[24] = ' ' → FAIL.
 //   - (iii) src[closer_pos+1] = src[26] = '1' → FAIL.
+//
 // Failure on (ii) and (iii); demote to text covering [9, 26). After
 // coalesce: one paragraph child, type=text, value covers the whole input.
 func TestTranslateCurrencyPostPassDemotesPredicateFailingInlineMath(t *testing.T) {
@@ -1252,6 +1253,7 @@ func TestTranslateCurrencyPostPassDemotesPredicateFailingInlineMath(t *testing.T
 // Predicate trace for `Use $x$ and $y$.`:
 //   - `$x$`: opener src[5]='x' PASS; closer src[6]='x' PASS; closer+1 src[7]=' ' PASS.
 //   - `$y$`: opener src[13]='y' PASS; closer src[14]='y' PASS; closer+1 src[15]='.' PASS.
+//
 // Both survive — five paragraph children: [text, inlineMath, text, inlineMath, text].
 func TestTranslateCurrencyPostPassDoesNotDemoteValidInlineMath(t *testing.T) {
 	src := []byte("Use $x$ and $y$.")
@@ -1397,8 +1399,8 @@ func TestTranslateCurrencyPostPassDoesNotTouchDisplayMath(t *testing.T) {
 //   - translate predicate walks src[14:] — empty (EOF) — no `$$` closer
 //     fence found → UNCLOSED → compensation fires.
 //   - Demote: emit one `paragraph` with two `text` children:
-//       text{value:"$$"}      covering [0, 2)   (opening line, LF excluded)
-//       text{value:"\\frac{a}{b}"} covering [3, 13) (body line, LF excluded)
+//     text{value:"$$"}      covering [0, 2)   (opening line, LF excluded)
+//     text{value:"\\frac{a}{b}"} covering [3, 13) (body line, LF excluded)
 //     No embedded LF, mirroring goldmark prose-paragraph segmentation
 //     (one `*ast.Text` per source line per the soft-line-break note in
 //     PRD §Notes).
@@ -1631,12 +1633,12 @@ func TestTranslateDisplayMathInsideListItem(t *testing.T) {
 // Currency post-pass survival (the load-bearing predicate per PRD
 // fixture #11 derivation):
 //   - (i)  opener-followed-by-non-whitespace: cell content is `$$x$$`;
-//          src[opener_pos+1] is the SECOND `$`. `$` is not whitespace → PASS.
+//     src[opener_pos+1] is the SECOND `$`. `$` is not whitespace → PASS.
 //   - (ii) closer-preceded-by-non-whitespace: src[closer_pos-1] = `x` → PASS.
 //   - (iii) closer-not-followed-by-digit: src[closer_pos+1] is the
-//          SECOND closing `$` (non-digit) → PASS.
-//   No predicate failure → no demote. Zero `math` nodes; one
-//   `inlineMath` child inside the cell.
+//     SECOND closing `$` (non-digit) → PASS.
+//     No predicate failure → no demote. Zero `math` nodes; one
+//     `inlineMath` child inside the cell.
 func TestTranslateInlineMathInsideTableCellMatchesAsInlineMath(t *testing.T) {
 	src := []byte("| a |\n| --- |\n| $$x$$ |\n")
 	r, err := parse.Parse(src)
