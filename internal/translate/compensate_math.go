@@ -212,15 +212,11 @@ func displayMathClosed(lines *textm.Segments, src []byte) bool {
 		}
 		line := src[i:lineEnd]
 		// Skip blank / whitespace-only lines (per the library's IsBlank
-		// definition applied uniformly here — ASCII whitespace).
-		if isAllASCIIWhitespace(line) {
-			// Advance past the LF (if any).
-			if lineEnd < len(src) {
-				i = lineEnd + 1
-				continue
-			}
-			// EOF after blank tail → unclosed.
-			return false
+		// definition applied uniformly here — ASCII whitespace). One at
+		// EOF is no fence, so the check below answers unclosed.
+		if isAllASCIIWhitespace(line) && lineEnd < len(src) {
+			i = lineEnd + 1
+			continue
 		}
 		// Non-blank line. Closing fence? Skip any leading ASCII spaces/tabs
 		// (the closing `$$` may be indented when the MathBlock is nested

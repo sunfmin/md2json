@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "linux/arm64 and windows are never run before a user runs them; pure-Go cross-compiles and the linux/amd64 tests stand in.",
+  "source": "docs/adr/0003-release-pipeline.md:36"
+}

@@ -180,92 +180,6 @@ var lossinessCorpus = []struct {
 	},
 }
 
-// TestEveryEmittedTypeIsInMdastNodeSetV1 is the silent-drop property
-// test (US33 acceptance / S10a acceptance criteria #5 + #6). For each
-// input in `lossinessCorpus`, it:
-//
-//  1. Runs the full pipeline parse → translate → emit with `--no-position`
-//     for byte stability (position-stripping has no bearing on which `type`
-//     strings appear).
-//  2. Parses the JSON output back into `interface{}`.
-//  3. Walks the tree and collects every `type` string observed.
-//  4. Asserts every observed `type` is a key of `mdastNodeSetV1`.
-//
-// On failure the diagnostic identifies the offending `type` string AND
-// the input fixture name AND the parent-chain path of the offending node
-// in the tree — three pieces of information together name the bug
-// uniquely (which node type leaked, in which input, at which tree
-// position).
-//
-// The two-half structure makes the failure mode useful:
-//
-//   - The negative half (out-of-set type observed) catches a regression
-//     that leaks a goldmark-native type name like "autoLink", "taskCheckbox",
-//     or "tableHeader" onto the wire.
-//   - The corpus's COVERAGE side (TestLossinessCorpusCoversEveryV1NodeType
-//     below) catches the orthogonal regression where the corpus loses
-//     coverage of a v1 node type — without that guard, this property
-//     test could trivially pass on a degenerate corpus that doesn't
-//     exercise the interesting paths.
-func TestEveryEmittedTypeIsInMdastNodeSetV1(t *testing.T) {
-	for _, fx := range lossinessCorpus {
-		t.Run(fx.name, func(t *testing.T) {
-			out := emitForLossiness(t, []byte(fx.src))
-
-			var parsed any
-			if err := json.Unmarshal(out, &parsed); err != nil {
-				t.Fatalf("re-parse emitted JSON: %v\n  output: %s", err, out)
-			}
-
-			ast := extractAST(parsed)
-			if ast == nil {
-				// Frontmatter-only or scalar-passthrough cases would skip
-				// the envelope; lossinessCorpus's inputs all run in default
-				// envelope mode, so this branch is defensive only.
-				return
-			}
-
-			walkTypes(t, fx.name, "ast", ast)
-		})
-	}
-}
-
-// TestLossinessCorpusCoversEveryV1NodeType is the COVERAGE half of the
-// property: across the corpus's union of emitted `type`s, every member
-// of `mdastNodeSetV1` MUST appear at least once. Without this guard, the
-// property test above could silently pass on a corpus that exercised
-// only a strict subset of the v1 set — a regression in the corpus would
-// then mask a regression in the wire contract.
-//
-// On failure the diagnostic lists the missing types so the fixture
-// designer knows which node type to add an input for.
-func TestLossinessCorpusCoversEveryV1NodeType(t *testing.T) {
-	observed := map[string]bool{}
-	for _, fx := range lossinessCorpus {
-		out := emitForLossiness(t, []byte(fx.src))
-		var parsed any
-		if err := json.Unmarshal(out, &parsed); err != nil {
-			t.Fatalf("re-parse emitted JSON for %s: %v", fx.name, err)
-		}
-		ast := extractAST(parsed)
-		if ast == nil {
-			continue
-		}
-		collectTypes(ast, observed)
-	}
-
-	var missing []string
-	for typeName := range mdastNodeSetV1 {
-		if !observed[typeName] {
-			missing = append(missing, typeName)
-		}
-	}
-	if len(missing) > 0 {
-		sort.Strings(missing)
-		t.Errorf("lossinessCorpus does not exercise the following mdast node-set v1 types: %v; add an input that produces each one so the silent-drop property test cannot trivially pass on a degenerate corpus", missing)
-	}
-}
-
 // TestEveryEmittedTypeIsInMdastNodeSetV1DetectsOutOfSetTypes is the
 // negative-direction control for the property test: it FEEDS a
 // synthetic out-of-set type into the walker and asserts the walker
@@ -435,4 +349,42 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(digits[i:])
+}
+
+// Every `type` translate emits over lossinessCorpus is a member of mdast
+// node-set v1, and the corpus exercises every member, so the silent-drop
+// property cannot trivially pass on a degenerate corpus.
+func TestEveryEmittedTypeIsInMdastNodeSetV1(t *testing.T) {
+	observed := map[string]bool{}
+	for _, fx := range lossinessCorpus {
+		t.Run(fx.name, func(t *testing.T) {
+			out := emitForLossiness(t, []byte(fx.src))
+
+			var parsed any
+			if err := json.Unmarshal(out, &parsed); err != nil {
+				t.Fatalf("re-parse emitted JSON: %v\n  output: %s", err, out)
+			}
+
+			ast := extractAST(parsed)
+			if ast == nil {
+				// lossinessCorpus's inputs all run in default envelope
+				// mode, so this branch is defensive only.
+				return
+			}
+
+			walkTypes(t, fx.name, "ast", ast)
+			collectTypes(ast, observed)
+		})
+	}
+
+	var missing []string
+	for typeName := range mdastNodeSetV1 {
+		if !observed[typeName] {
+			missing = append(missing, typeName)
+		}
+	}
+	if len(missing) > 0 {
+		sort.Strings(missing)
+		t.Errorf("lossinessCorpus does not exercise the following mdast node-set v1 types: %v; add an input that produces each one so the silent-drop property test cannot trivially pass on a degenerate corpus", missing)
+	}
 }

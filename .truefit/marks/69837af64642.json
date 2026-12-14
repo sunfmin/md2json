@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**Assets are named `md2json-<goos>-<goarch>[.exe]`**, `.exe` only on Windows.",
+  "source": "docs/adr/0003-release-pipeline.md:23"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The frontmatter library links `github.com/BurntSushi/toml` though md2json never calls it: a few hundred KB of binary.",
+  "source": "docs/adr/0002-goldmark-extension-libraries.md:27"
+}

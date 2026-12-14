@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Every `position` field reflects the normalized document:",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:23"
+}

@@ -221,14 +221,14 @@ func Run(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		// source-relative line/col so we can render the canonical
 		// `md2json: <path>:<line>:<col>: invalid frontmatter: <msg>` stderr
 		// line per CONTEXT.md "Invalid frontmatter (policy)" + PRD US 21
-		// (S09 criterion #3). Other parse-stage errors are document-scoped
-		// and use the `:0:0:` sentinel.
+		// (S09 criterion #3). Any other error would be document-scoped,
+		// with the `:0:0:` sentinel.
+		line, col := 0, 0
 		var ife *parse.InvalidFrontmatterError
 		if errors.As(err, &ife) {
-			writePositionedError(stderr, pathToken, ife.Line, ife.Col, ife.Error())
-		} else {
-			writeDocScopedError(stderr, pathToken, err)
+			line, col = ife.Line, ife.Col
 		}
+		writePositionedError(stderr, pathToken, line, col, err.Error())
 		return 1
 	}
 

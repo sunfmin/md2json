@@ -1,21 +1,202 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2168,
-      "test_lines": 3420,
-      "tests": 104,
+      "prod_lines": 2160,
+      "test_lines": 3139,
+      "tests": 81,
       "failures": 0,
       "test_seconds": 8.49,
-      "covered_lines": 987,
-      "uncovered_lines": 120
+      "covered_lines": 1017,
+      "uncovered_lines": 83
     }
   },
   "loosened": [],
-  "kept": [],
+  "kept": [
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateCoalescesContiguousTextSiblings",
+      "hash": "1b8ab128f526dc4a",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateEmphasisLevelTwoEmitsStrong",
+      "hash": "a88f8dd4f17ddafc",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateOrderedListStartThreeHasPointerStart",
+      "hash": "1e40a72eb3b8d36a",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateHardLineBreakInsertsBreakBetweenTexts",
+      "hash": "3a8432817a604e85",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateFencedCodeBlockPreservesTrailingNewline",
+      "hash": "ff536175e1c53fc2",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateTaskCheckboxHoistedAndDropped",
+      "hash": "407b602bf99ab9b2",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateLinkReferenceCollapsedAndShortcutMapToCorrectReferenceType",
+      "hash": "01b13b10026af978",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateImageReferenceFullEmitsImageReferenceAndDefinition",
+      "hash": "8967cc56314ced56",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateInlineMathInsideTableCellMatchesAsInlineMath",
+      "hash": "c1615f7c935eb0a5",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateStrikethroughTypeIsDeleteNotStrikethrough",
+      "hash": "ce185d473363605a",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateLinkReferenceFullEmitsLinkReferenceAndDefinition",
+      "hash": "35c78493d17d2f54",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateFootnoteReferenceAndDefinition",
+      "hash": "db7157a53d797cb9",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateAutoLinkAndFootnotePositionsAreSourceAccurate",
+      "hash": "06502d05d613759c",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateImagePositionWhenAltIsEntirelyInsideInlineContainer",
+      "hash": "5b545fdd4e972fc5",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateHeadingPositionIncludesAtxMarkers",
+      "hash": "abe7883d62b18982",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateInlineMathInsideListItemParagraph",
+      "hash": "9a0e0c163b528343",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateInlineMathInsideFootnoteDefinitionParagraph",
+      "hash": "24580179315ab58f",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateInlineMathInsideBlockquoteParagraph",
+      "hash": "dae19d6c1704d740",
+      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateImageAltFlattensNonTextInlineStructure",
+      "hash": "0f96fb1cca3ed793",
+      "reason": "asserts alt flattening of mixed text and emphasis; the other test asserts the image's position on a different source, where alt is only emphasis"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateAutoLinkCollapsesToLinkWithTextChild",
+      "hash": "61baade8b3922898",
+      "reason": "asserts the link's url, title and text child; the other asserts only source offsets on different inputs"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateEmptyDocStillHasZeroWidthRootPosition",
+      "hash": "0184aed4d5bbc1cd",
+      "reason": "asserts translate's zero-width root position; the cli test it is paired with runs --no-position and asserts no position at all"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/cli::TestEmptyStdinDefaultEmitsEnvelopeWithPosition",
+      "hash": "7cb4bbef73776ee2",
+      "reason": "asserts the exact default envelope with root position; the flags table asserts only exit 0"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/cli::TestFrontmatterOnlyEmptyDocEmitsNull",
+      "hash": "75805ce21f4b8a40",
+      "reason": "asserts --frontmatter-only prints null; the flags table asserts only exit 0"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/cli::TestKnownFlagsRecognizedAsNoop",
+      "hash": "e4dadfa9cfb3b5ca",
+      "reason": "the only cli test that --pretty is a recognized flag; the error test it overlaps asserts a failing writer's stderr"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseClosedFenceMapFrontmatter",
+      "hash": "2b35ad65f60043e2",
+      "reason": "asserts a map frontmatter and body children; its other test is the lossiness property test, asserting only node types"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseRegistersMathExtension",
+      "hash": "c4f2f00ba1d58860",
+      "reason": "asserts parse wires the math extension (a goldmark InlineMath node); the translate test asserts unclosed $ stays text"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseUnclosedAndClosedDisplayMathHaveIdenticalLinesLastStop",
+      "hash": "531d15d1a98a14ba",
+      "reason": "asserts the library premise of ADR-0004 Decision 5 (same Lines().Last().Stop closed and unclosed); the translate test asserts only the emitted math node"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json::TestGoInstallProducesBinaryPassingShipCriterion",
+      "kind": "slow-test",
+      "hash": "a2d3a44d30d97484",
+      "seconds": 0.8859999999999999,
+      "suite_seconds": 9.307,
+      "reason": "its time is a real `go install ./...` and a run of the installed binary: the ship criterion that the module installs and the installed binary works; an in-process stand-in would not install anything"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json::TestFixtures",
+      "kind": "slow-test",
+      "hash": "1792784a1f1a3807",
+      "seconds": 0.976,
+      "suite_seconds": 9.307,
+      "reason": "its time is a run of the real built binary per fixture (83), the wire contract on the shipped binary's stdout, stderr and exit code; an in-process cli.Run would skip main's wiring and the process exit"
+    }
+  ],
   "measured": {
     "go": {
-      "uncovered_lines": 120,
-      "test_seconds": 8.49
+      "uncovered_lines": 83,
+      "test_seconds": 9.066
     }
   }
 }

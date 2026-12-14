@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Node and field names match remark-math, so KaTeX, MathJax and remark visitors need no renaming; transport-only links no renderer, keeping the one static binary.",
+  "source": "docs/adr/0004-math-extension-library.md:27"
+}

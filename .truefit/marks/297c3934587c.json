@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "**goldmark nodes**: `*ast.InlineMath` maps to `inlineMath{value}`, `*ast.Math` to `math{value, meta: null}`. These names stay out of CONTEXT.md, which speaks only the wire contract.",
+  "source": "docs/adr/0004-math-extension-library.md:19"
+}

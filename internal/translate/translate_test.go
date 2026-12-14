@@ -142,62 +142,6 @@ func TestTranslateEmphasisLevelTwoEmitsStrong(t *testing.T) {
 	}
 }
 
-// S05 Test (acceptance criterion #7): every non-task listItem carries
-// `Checked: nil` in the Go value tree, which the emit module serializes as
-// `"checked":null` on the wire — never elided. This anchors the rule at the
-// translate-package boundary so a future refactor that accidentally turned
-// `Checked` into a non-pointer bool (and lost the "null vs false"
-// distinction) would fail here, NOT only at the wire fixture level. The
-// fixture suite covers the wire side; this covers the translate side.
-func TestTranslateListItemNonTaskCarriesNilChecked(t *testing.T) {
-	src := []byte("- a\n- b\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
-	}
-	list := root.Children[0]
-	if list.Type != "list" {
-		t.Fatalf("root.Children[0].Type: got %q, want %q", list.Type, "list")
-	}
-	if len(list.Children) != 2 {
-		t.Fatalf("list.Children length: got %d, want 2 (- a, - b)", len(list.Children))
-	}
-	for i, li := range list.Children {
-		if li.Type != "listItem" {
-			t.Errorf("list.Children[%d].Type: got %q, want %q", i, li.Type, "listItem")
-		}
-		if li.Checked != nil {
-			t.Errorf("list.Children[%d].Checked: got %v, want nil (non-task listItem must carry nil; the emit module then serializes nil as `checked: null`, never elided)", i, *li.Checked)
-		}
-	}
-}
-
-// S05 Test: unordered list yields `Start: nil` (which the emit module
-// serializes as `"start":null`). Pointer-vs-zero distinction is the
-// load-bearing rule — a plain `int` field with zero would either elide
-// (wrong: mdast wants `start: null`) or serialize as `"start":0` (also
-// wrong). This unit test anchors the rule at the translate boundary.
-func TestTranslateUnorderedListHasNilStart(t *testing.T) {
-	src := []byte("- a\n- b\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-	list := root.Children[0]
-	if list.Ordered != false {
-		t.Errorf("list.Ordered: got %v, want false", list.Ordered)
-	}
-	if list.Start != nil {
-		t.Errorf("list.Start: got *%d, want nil (unordered lists carry start=nil on the Go side and `start: null` on the wire)", *list.Start)
-	}
-}
-
 // S05 Test: ordered list with explicit start `3.` yields `Start: *int(3)`.
 // Complements TestTranslateUnorderedListHasNilStart: pins the ordered side
 // of the pointer-nullable convention.
@@ -261,38 +205,6 @@ func TestTranslateHardLineBreakInsertsBreakBetweenTexts(t *testing.T) {
 				t.Errorf("para.Children[2]: got type=%q value=%q, want type=%q value=%q (no leading whitespace must survive in the following text's value)", para.Children[2].Type, para.Children[2].Value, "text", "line2")
 			}
 		})
-	}
-}
-
-// S06 Test (acceptance criterion #3, load-bearing): an indented code block
-// produces a `code` node whose `Lang` and `Meta` fields are BOTH nil — not
-// empty-string pointers, not unset, but explicitly nil. The emit module
-// serializes nil as `lang: null` / `meta: null`; an empty-string pointer
-// would serialize as `lang: ""` / `meta: ""`, which is a different wire
-// shape and violates CONTEXT.md mdast node-set v1 (`lang` and `meta` are
-// `null` for indented). This anchors the contract at the Go layer.
-func TestTranslateIndentedCodeBlockHasNilLangAndMeta(t *testing.T) {
-	src := []byte("    abc\n    def\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
-	}
-	code := root.Children[0]
-	if code.Type != "code" {
-		t.Fatalf("code.Type: got %q, want %q", code.Type, "code")
-	}
-	if code.Lang != nil {
-		t.Errorf("code.Lang: got *%q, want nil (indented code carries lang=nil; emit serializes nil as `lang: null`)", *code.Lang)
-	}
-	if code.Meta != nil {
-		t.Errorf("code.Meta: got *%q, want nil (indented code carries meta=nil; emit serializes nil as `meta: null`)", *code.Meta)
-	}
-	if code.Value != "abc\ndef\n" {
-		t.Errorf("code.Value: got %q, want %q (every content line's trailing newline preserved per CONTEXT.md Text/Code value preservation)", code.Value, "abc\ndef\n")
 	}
 }
 
@@ -361,79 +273,6 @@ func TestTranslateImageAltFlattensNonTextInlineStructure(t *testing.T) {
 	}
 	if len(img.Children) != 0 {
 		t.Errorf("img.Children: got %d, want 0 (image is a leaf — alt is a flat string, not a child tree)", len(img.Children))
-	}
-}
-
-// S07 Test (acceptance criterion #1, load-bearing): a 3-column GFM table
-// with `:--`, `---`, `--:` alignments produces a `table` node whose `Align`
-// is a slice of three `*string` slots with values `*"left"`, `nil`,
-// `*"right"` — the middle slot is explicitly nil (not the literal string
-// `"none"`, NOT an empty-string pointer). The emit module serializes the
-// nil slot as JSON `null`; an `AlignNone → *"none"` mapping would
-// serialize as `"none"` on the wire, which the fixture catches, but the
-// Go-side anchor is here so a translate-internal refactor that drops
-// `alignmentsToMdast`'s `default: nil` arm would fail at unit-test level.
-func TestTranslateTableAlignNoneMapsToNilSlot(t *testing.T) {
-	src := []byte("| a | b | c |\n|:--|---|--:|\n| 1 | 2 | 3 |\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	table := root.Children[0]
-	if table.Type != "table" {
-		t.Fatalf("table.Type: got %q, want %q", table.Type, "table")
-	}
-	if len(table.Align) != 3 {
-		t.Fatalf("table.Align: got %d slots, want 3", len(table.Align))
-	}
-	if table.Align[0] == nil || *table.Align[0] != "left" {
-		t.Errorf("table.Align[0]: got %v, want *\"left\"", table.Align[0])
-	}
-	if table.Align[1] != nil {
-		t.Errorf("table.Align[1]: got *%q, want nil (AlignNone must map to a nil slot; mdast convention is JSON null, NOT the string \"none\")", *table.Align[1])
-	}
-	if table.Align[2] == nil || *table.Align[2] != "right" {
-		t.Errorf("table.Align[2]: got %v, want *\"right\"", table.Align[2])
-	}
-}
-
-// S07 Test (acceptance criterion #1): `tableCell` carries no per-cell
-// alignment field in the translate Go-tree. mdast deviates from goldmark
-// here — goldmark's `*east.TableCell.Alignment` carries per-cell info,
-// but mdast's `tableCell` has no `align` field; alignment is purely a
-// `table.align[colIndex]` property. The `Node` struct has no per-cell
-// alignment field at all (only the table-level `Align []*string`), so
-// this assertion is structural: walk into a table's cells and verify
-// they carry no `Align` (its slice should remain nil because cells never
-// set it). A future refactor that mistakenly added a per-cell alignment
-// field (or reused `Align` on cells) would fail here.
-func TestTranslateTableCellHasNoAlignField(t *testing.T) {
-	src := []byte("| a | b | c |\n|:--|---|--:|\n| 1 | 2 | 3 |\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-	table := root.Children[0]
-	if len(table.Children) == 0 {
-		t.Fatalf("table.Children: got 0 rows, want >= 1")
-	}
-	for ri, row := range table.Children {
-		if row.Type != "tableRow" {
-			t.Errorf("row[%d].Type: got %q, want %q", ri, row.Type, "tableRow")
-		}
-		for ci, cell := range row.Children {
-			if cell.Type != "tableCell" {
-				t.Errorf("row[%d].cell[%d].Type: got %q, want %q", ri, ci, cell.Type, "tableCell")
-			}
-			if cell.Align != nil {
-				t.Errorf("row[%d].cell[%d].Align: got non-nil %v, want nil (mdast tableCell carries no align field; alignment is per-column on table)", ri, ci, cell.Align)
-			}
-		}
 	}
 }
 
@@ -1136,192 +975,6 @@ func TestTranslateHeadingPositionIncludesAtxMarkers(t *testing.T) {
 	}
 }
 
-// S03 Go-layer anchor (issue 03 acceptance bullets #1 + #3): display math
-// `$$\n\frac{a}{b}\n$$\n` produces a single mdast `math{value, meta:nil}`
-// child whose `value` is the literal body bytes with the trailing `\n`
-// preserved and whose `meta` is `nil` (emit serializes nil `*string` as
-// JSON `null`). Anchors translate's `*mathjax.MathBlock` mapping at the
-// Go layer; the per-fixture byte-exact compare pins the wire side.
-//
-// Closing-fence-NOT-in-value invariant (cross-ref CONTEXT.md
-// "Text/Code value preservation" `code.value` analogy): the body
-// segment `Lines().Value(src)` covers only the interior body lines
-// because `probe/goldmark-mathjax/block.go:49-57` returns parser.Close
-// BEFORE appending the closing fence line; a future library upgrade
-// that changes this branch ordering would fail here with a precise
-// diagnostic.
-func TestTranslateDisplayMathHappyPath(t *testing.T) {
-	src := []byte("$$\n\\frac{a}{b}\n$$\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
-	}
-	m := root.Children[0]
-	if m.Type != "math" {
-		t.Fatalf("Type: got %q, want %q", m.Type, "math")
-	}
-	if m.Value != "\\frac{a}{b}\n" {
-		t.Errorf("Value: got %q, want %q (trailing newline preserved; closing fence NOT in value)", m.Value, "\\frac{a}{b}\n")
-	}
-	if m.Meta != nil {
-		t.Errorf("Meta: got *%q, want nil (CONTEXT.md `math node` entry: `meta` is always nil for `$$...$$` in v1.x; emit serializes nil *string as JSON null)", *m.Meta)
-	}
-	if len(m.Children) != 0 {
-		t.Errorf("Children: got %d, want 0 (math is a leaf — value/meta scalars only)", len(m.Children))
-	}
-}
-
-// S03 value-preservation anchor (issue 03 acceptance bullet #3): mhchem
-// source inside `$$...$$` rides through `value` byte-for-byte. md2json is
-// transport-only — no validation, no expansion, no normalization. Anchors
-// CONTEXT.md "Text/Code value preservation" + "Dollar-sign math
-// (transport-only)" at the Go layer for the display-math path.
-func TestTranslateDisplayMathPreservesMhchemValue(t *testing.T) {
-	src := []byte("$$\n\\ce{H2O}\n$$\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	m := root.Children[0]
-	if m.Type != "math" {
-		t.Fatalf("Type: got %q, want %q", m.Type, "math")
-	}
-	if m.Value != "\\ce{H2O}\n" {
-		t.Errorf("Value: got %q, want %q (mhchem source rides through byte-for-byte; transport-only posture)", m.Value, "\\ce{H2O}\n")
-	}
-}
-
-// S04 Test (acceptance criterion #1, load-bearing): the translate-layer
-// currency post-pass demotes a predicate-failing `*mathjax.InlineMath` to
-// `*ast.Text` covering the full original `$...$` range, then translate's
-// existing offset-contiguous-text sibling coalescing folds the demoted node
-// with adjacent text siblings into a single mdast `text` node. Anchors PRD
-// fixture #3 (`It costs $5 and they had $10`) at the Go layer; the wire-side
-// CLI fixture pins the JSON byte-exact compare.
-//
-// Predicate trace for this input (per CONTEXT.md `remark-math currency rule`):
-//   - opener at orig pos 9, closer at orig pos 25.
-//   - (i)  src[opener_pos+1] = src[10] = '5' → PASS.
-//   - (ii) src[closer_pos-1] = src[24] = ' ' → FAIL.
-//   - (iii) src[closer_pos+1] = src[26] = '1' → FAIL.
-//
-// Failure on (ii) and (iii); demote to text covering [9, 26). After
-// coalesce: one paragraph child, type=text, value covers the whole input.
-func TestTranslateCurrencyPostPassDemotesPredicateFailingInlineMath(t *testing.T) {
-	src := []byte("It costs $5 and they had $10")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("Type: got %q, want %q", p.Type, "paragraph")
-	}
-	if len(p.Children) != 1 {
-		t.Fatalf("paragraph.Children: got %d, want 1 (post-pass demote + coalesce should produce a single text run)", len(p.Children))
-	}
-	c := p.Children[0]
-	if c.Type != "text" {
-		t.Fatalf("paragraph.Children[0].Type: got %q, want %q (post-pass must demote predicate-failing InlineMath to text, no inlineMath on the wire)", c.Type, "text")
-	}
-	if c.Value != "It costs $5 and they had $10" {
-		t.Errorf("paragraph.Children[0].Value: got %q, want %q (demoted span covers the full original $...$ range, including delimiters; coalesce folds with neighbors)", c.Value, "It costs $5 and they had $10")
-	}
-}
-
-// S04 Test (acceptance criterion #2, regression guard against S02): inputs
-// where ALL three predicates pass on both matches must survive the
-// post-pass unchanged. `Use $x$ and $y$.` is the canonical S02 happy-path
-// shape — two `inlineMath` nodes separated by text runs. The post-pass
-// must NOT touch them.
-//
-// Predicate trace for `Use $x$ and $y$.`:
-//   - `$x$`: opener src[5]='x' PASS; closer src[6]='x' PASS; closer+1 src[7]=' ' PASS.
-//   - `$y$`: opener src[13]='y' PASS; closer src[14]='y' PASS; closer+1 src[15]='.' PASS.
-//
-// Both survive — five paragraph children: [text, inlineMath, text, inlineMath, text].
-func TestTranslateCurrencyPostPassDoesNotDemoteValidInlineMath(t *testing.T) {
-	src := []byte("Use $x$ and $y$.")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("Type: got %q, want %q", p.Type, "paragraph")
-	}
-	if len(p.Children) != 5 {
-		t.Fatalf("paragraph.Children: got %d, want 5 (predicate-passing inlineMath must survive; no demote, no coalesce)", len(p.Children))
-	}
-	wantTypes := []string{"text", "inlineMath", "text", "inlineMath", "text"}
-	wantValues := []string{"Use ", "x", " and ", "y", "."}
-	for i := range wantTypes {
-		if p.Children[i].Type != wantTypes[i] {
-			t.Errorf("paragraph.Children[%d].Type: got %q, want %q", i, p.Children[i].Type, wantTypes[i])
-		}
-		if p.Children[i].Value != wantValues[i] {
-			t.Errorf("paragraph.Children[%d].Value: got %q, want %q", i, p.Children[i].Value, wantValues[i])
-		}
-	}
-}
-
-// S04 Test (acceptance criterion #3, convergence fixture #4a): the
-// library's greedy `$`-run matcher yields to the longer-run closer at
-// `inline.go:45` (the `line[i+1] != '$'` check), so for input
-// `$5 and $x$` it produces a SINGLE InlineMath spanning [0,10) with
-// value `5 and $x`. The three predicates then pass against the original
-// source bytes (opener+1='5' PASS, closer-1='x' PASS, closer+1 is EOF
-// PASS), so the post-pass does NOT demote. Wire shape: one paragraph,
-// one inlineMath child. This is the convergence trace pinned in PRD
-// fixture #4a — library+post-pass and pure remark-math both produce
-// `[inlineMath{value:"5 and $x"}]` on this specific input.
-func TestTranslateCurrencyPostPassConvergenceFixture(t *testing.T) {
-	src := []byte("$5 and $x$")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("Type: got %q, want %q", p.Type, "paragraph")
-	}
-	if len(p.Children) != 1 {
-		t.Fatalf("paragraph.Children: got %d, want 1 (greedy library match + all-predicates-pass; no demote, no coalesce)", len(p.Children))
-	}
-	c := p.Children[0]
-	if c.Type != "inlineMath" {
-		t.Errorf("paragraph.Children[0].Type: got %q, want %q (library greedy-matches the whole span and all three predicates pass against original source bytes)", c.Type, "inlineMath")
-	}
-	if c.Value != "5 and $x" {
-		t.Errorf("paragraph.Children[0].Value: got %q, want %q (literal interior bytes between the opener and closer $, including the inner literal $)", c.Value, "5 and $x")
-	}
-}
-
 // S04 Test (acceptance criterion #4, divergence fixture #4b): the
 // library greedy-matches across the would-be valid inner `$x$` span for
 // input `$ 5 and $x$`. Library emits one InlineMath spanning [0,11) with
@@ -1356,31 +1009,6 @@ func TestTranslateCurrencyPostPassDivergenceFixture(t *testing.T) {
 	}
 	if c.Value != "$ 5 and $x$" {
 		t.Errorf("paragraph.Children[0].Value: got %q, want %q (demoted span covers the full original $...$ range, including both $ delimiters and the inner literal $)", c.Value, "$ 5 and $x$")
-	}
-}
-
-// S04 Test (acceptance criterion #5): display `$$...$$` matches are NOT
-// touched by the inline currency post-pass. The predicates apply to inline
-// math only (CONTEXT.md `remark-math currency rule`: "Display `$$...$$`
-// has no such guard"). Input with a leading-whitespace-after-`$$` shape
-// must still produce a `math` node, never demoted to text.
-func TestTranslateCurrencyPostPassDoesNotTouchDisplayMath(t *testing.T) {
-	src := []byte("$$\n x\n$$\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	m := root.Children[0]
-	if m.Type != "math" {
-		t.Fatalf("Type: got %q, want %q (display math is governed by the block parser, not the inline post-pass)", m.Type, "math")
-	}
-	if m.Value != " x\n" {
-		t.Errorf("Value: got %q, want %q (display math body bytes ride through; inline currency predicates do not apply)", m.Value, " x\n")
 	}
 }
 
@@ -1439,70 +1067,6 @@ func TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren(t *te
 		if c.Type == "math" {
 			t.Errorf("root.Children[%d].Type: got %q, want anything-but-`math` (unclosed `$$` must not produce a `math` node)", i, c.Type)
 		}
-	}
-}
-
-// S05 Test (issue 05 acceptance bullet #2, regression guard): the closed
-// `$$\nx\n$$\n` case continues to produce a single `math{value:"x\n",
-// meta:nil}` (S03 regression held). The unclosed-`$$` compensation MUST
-// be triggered ONLY when the src-tail predicate finds no closing fence;
-// the closed case (PRD fixture #2 + S03 happy path) must be unaffected.
-func TestTranslateClosedDisplayMathStillEmitsMathNode(t *testing.T) {
-	src := []byte("$$\nx\n$$\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	m := root.Children[0]
-	if m.Type != "math" {
-		t.Fatalf("Type: got %q, want %q (closed `$$...$$` MUST still produce a `math` node; compensation predicate must NOT misfire)", m.Type, "math")
-	}
-	if m.Value != "x\n" {
-		t.Errorf("Value: got %q, want %q (closed-case body bytes preserved byte-for-byte, trailing `\\n` included)", m.Value, "x\n")
-	}
-	if m.Meta != nil {
-		t.Errorf("Meta: got *%q, want nil", *m.Meta)
-	}
-}
-
-// S05 Test (issue 05 acceptance bullet #3, PRD fixture #6): unclosed inline
-// `$` on the same paragraph is the LIBRARY's own non-match path — the
-// inline parser at `probe/goldmark-mathjax/inline.go:33-37` returns a Text
-// segment of just the opener `$` bytes when no closer is found before
-// line==nil, and the rest of the paragraph rides through as ordinary
-// `*ast.Text`. translate's contiguous-text sibling-coalescing
-// (`translate.go:225-231`) then merges everything into a single mdast
-// `text` node. NO translate-side compensation involved; this test pins
-// that the library handles unclosed inline correctly on its own.
-func TestTranslateUnclosedInlineMathLibraryHandlesNoCompensation(t *testing.T) {
-	src := []byte("prose $x = 5 still prose")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("Type: got %q, want %q", p.Type, "paragraph")
-	}
-	if len(p.Children) != 1 {
-		t.Fatalf("paragraph.Children: got %d, want 1 (sibling-coalesce merges the unclosed-`$`+rest-of-line into a single text run)", len(p.Children))
-	}
-	c := p.Children[0]
-	if c.Type != "text" {
-		t.Errorf("paragraph.Children[0].Type: got %q, want %q (unclosed inline `$` rides through as ordinary text; zero `inlineMath` nodes)", c.Type, "text")
-	}
-	if c.Value != "prose $x = 5 still prose" {
-		t.Errorf("paragraph.Children[0].Value: got %q, want %q (literal source bytes survive byte-for-byte)", c.Value, "prose $x = 5 still prose")
 	}
 }
 
@@ -1696,45 +1260,6 @@ func assertNoMathNodeAnywhere(t *testing.T, n *Node) {
 	}
 }
 
-// S06 Test (issue 06 acceptance bullet #6, PRD fixture #10b): a
-// four-space-indented `$$x$$` line at document root parses as an
-// indented code block per CommonMark — NOT as math. The library's
-// block parser declines via its `CanAcceptIndentedLine() → false`
-// contract (verified in the probe clone), so the indented-code-block
-// rule wins by priority. Verification slice — no translate code change;
-// pins the natural consequence of block-parser priority and ensures
-// math doesn't shadow indented code.
-//
-// Expected output: one `code` child with `lang:nil`, `meta:nil`,
-// `value:"$$x$$\n"` (indented code preserves the trailing LF per the
-// `code.value` rule from CONTEXT.md "Text/Code value preservation",
-// already exercised by S06's TestTranslateIndentedCodeBlockHasNilLangAndMeta).
-func TestTranslateIndentedDollarDollarFallsToIndentedCode(t *testing.T) {
-	src := []byte("    $$x$$\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1; got %+v", len(root.Children), root.Children)
-	}
-	c := root.Children[0]
-	if c.Type != "code" {
-		t.Fatalf("root.Children[0].Type: got %q, want %q (4-space-indented $$x$$ is indented code per CommonMark; library declines via CanAcceptIndentedLine=false)", c.Type, "code")
-	}
-	if c.Lang != nil {
-		t.Errorf("code.Lang: got *%q, want nil (indented code has no info string)", *c.Lang)
-	}
-	if c.Meta != nil {
-		t.Errorf("code.Meta: got *%q, want nil (indented code has no meta)", *c.Meta)
-	}
-	if c.Value != "$$x$$\n" {
-		t.Errorf("code.Value: got %q, want %q (dedented bytes, trailing LF preserved per code.value rule)", c.Value, "$$x$$\n")
-	}
-}
-
 // S06 Test (issue 06 acceptance bullet #3, PRD fixture #9 footnote
 // sub-fixture): inline `$...$` inside a footnoteDefinition's body
 // paragraph composes as a child `inlineMath`. Verification slice — same
@@ -1840,36 +1365,43 @@ func TestTranslateInlineMathInsideBlockquoteParagraph(t *testing.T) {
 	}
 }
 
-// S07 Test (issue 07 acceptance bullet #1, PRD fixture #8 — mismatched
-// braces inline): a writer with unbalanced braces inside `$...$` sees the
-// broken bytes ride through verbatim inside `inlineMath.value`. md2json is
-// transport-only — no brace-balance check, no LaTeX validation, no macro
-// expansion. Anchors CONTEXT.md "Dollar-sign math (transport-only)" +
-// "Text/Code value preservation" at the Go layer for the inline-math path.
-//
-// Derivation trace for input `$\frac{a}{b$` (12 bytes) per
-// `probe/goldmark-mathjax/inline.go:24-52`:
-//   - opener at orig pos 0; opener-loop counts run=1 (line[1]='\\' stops).
-//   - block.Advance(1). Post-advance slice = `\frac{a}{b$` (11 chars).
-//   - Scan i=0..10 in slice: at i=10 (slice last byte, `$`), oldi=10,
-//     inner-loop slice[10]='$', i=11 hits `i<len(line)` boundary (len=11)
-//     → i=11, closure=1==opener. Closer-condition `(i+1=12 >= 11 || ...)`
-//     TRUE → close.
-//   - Child segment covers orig pos 1..11, value=`\frac{a}{b` (10 chars
-//     including the unbalanced `{`). Trim-halfspace check (inline.go:62-82):
-//     src[1]='\\' (not space) → no trim. Library emits one `*ast.InlineMath`.
-//
-// Translate currency post-pass (predicates per CONTEXT.md remark-math
-// currency rule):
-//   - (i)   src[opener_pos+1] = src[1]  = '\\' (non-whitespace) → PASS.
-//   - (ii)  src[closer_pos-1] = src[10] = 'b'  (non-whitespace) → PASS.
-//   - (iii) src[closer_pos+1] = src[12] = EOF (no byte after)  → PASS.
-//
-// No predicate failure → no demote. Final wire shape: one paragraph with
-// one inlineMath child whose value is `\frac{a}{b` byte-for-byte. The
-// unbalanced `{` is downstream's problem; md2json carries the bytes.
-func TestTranslateInlineMathMismatchedBracesRideThroughAsValue(t *testing.T) {
-	src := []byte("$\\frac{a}{b$")
+// The info string's remainder after its first space is `meta`, the first
+// word `lang` (CommonMark §4.5 info string, CONTEXT.md "mdast node-set v1").
+func TestTranslateFencedCodeBlockSplitsInfoIntoLangAndMeta(t *testing.T) {
+	src := []byte("```js title=\"a b.js\"\nx\n```\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	code := Translate(r.Doc, src, Options{}).Children[0]
+	if code.Lang == nil || *code.Lang != "js" {
+		t.Errorf("code.Lang: got %v, want *\"js\"", code.Lang)
+	}
+	if code.Meta == nil || *code.Meta != `title="a b.js"` {
+		t.Errorf("code.Meta: got %v, want *%q", code.Meta, `title="a b.js"`)
+	}
+}
+
+// displayMathClosed skips blank lines after the body before looking for the
+// closing fence (ADR-0004 Decision 5): a blockquote's `$$` body followed by
+// a blank line and then `$$` stays math, not demoted prose.
+func TestTranslateDisplayMathClosedPastBlankLine(t *testing.T) {
+	src := []byte("> $$\n> x\n\n$$\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	quote := Translate(r.Doc, src, Options{}).Children[0]
+	if got := quote.Children[0]; got.Type != "math" || got.Value != "x\n" {
+		t.Errorf("blockquote child: got %q %q, want math \"x\\n\"", got.Type, got.Value)
+	}
+}
+
+// A non-task unordered list: `ordered: false`, `start` nil (`start: null` on
+// the wire), and every listItem's `checked` nil (`checked: null`, never
+// elided).
+func TestTranslateUnorderedListHasNilStartAndNilChecked(t *testing.T) {
+	src := []byte("- a\n- b\n")
 	r, err := parse.Parse(src)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -1877,20 +1409,203 @@ func TestTranslateInlineMathMismatchedBracesRideThroughAsValue(t *testing.T) {
 	root := Translate(r.Doc, src, Options{})
 
 	if len(root.Children) != 1 {
+		t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
+	}
+	list := root.Children[0]
+	if list.Type != "list" {
+		t.Fatalf("root.Children[0].Type: got %q, want %q", list.Type, "list")
+	}
+	if list.Ordered != false {
+		t.Errorf("list.Ordered: got %v, want false", list.Ordered)
+	}
+	if list.Start != nil {
+		t.Errorf("list.Start: got *%d, want nil (unordered lists carry start=nil on the Go side and `start: null` on the wire)", *list.Start)
+	}
+	if len(list.Children) != 2 {
+		t.Fatalf("list.Children length: got %d, want 2 (- a, - b)", len(list.Children))
+	}
+	for i, li := range list.Children {
+		if li.Type != "listItem" {
+			t.Errorf("list.Children[%d].Type: got %q, want %q", i, li.Type, "listItem")
+		}
+		if li.Checked != nil {
+			t.Errorf("list.Children[%d].Checked: got %v, want nil (non-task listItem must carry nil; the emit module then serializes nil as `checked: null`, never elided)", i, *li.Checked)
+		}
+	}
+}
+
+// Indented code carries `lang` and `meta` nil (`null` on the wire) and the
+// dedented lines as `value`, each line's trailing newline kept (CONTEXT.md
+// "Text/Code value preservation"). A 4-space-indented `$$x$$` is indented
+// code too, not math: the library declines it (CanAcceptIndentedLine=false).
+func TestTranslateIndentedCodeBlockHasNilLangAndMeta(t *testing.T) {
+	cases := []struct {
+		name, src, value string
+	}{
+		{"two-lines", "    abc\n    def\n", "abc\ndef\n"},
+		{"dollar-dollar-is-not-math", "    $$x$$\n", "$$x$$\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(c.src)
+			r, err := parse.Parse(src)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			root := Translate(r.Doc, src, Options{})
+			if len(root.Children) != 1 {
+				t.Fatalf("root.Children: got %d, want 1; got %+v", len(root.Children), root.Children)
+			}
+			code := root.Children[0]
+			if code.Type != "code" {
+				t.Fatalf("code.Type: got %q, want %q", code.Type, "code")
+			}
+			if code.Lang != nil {
+				t.Errorf("code.Lang: got *%q, want nil (indented code has no info string)", *code.Lang)
+			}
+			if code.Meta != nil {
+				t.Errorf("code.Meta: got *%q, want nil (indented code has no meta)", *code.Meta)
+			}
+			if code.Value != c.value {
+				t.Errorf("code.Value: got %q, want %q (dedented bytes, every trailing LF preserved)", code.Value, c.value)
+			}
+		})
+	}
+}
+
+// GFM alignment is per column on `table` (AlignNone maps to a nil slot, JSON
+// null, never the string "none"); `tableCell` carries no align field.
+func TestTranslateTableAlignIsPerColumnWithNilForNone(t *testing.T) {
+	src := []byte("| a | b | c |\n|:--|---|--:|\n| 1 | 2 | 3 |\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	root := Translate(r.Doc, src, Options{})
+	if len(root.Children) != 1 {
 		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
 	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("root.Children[0].Type: got %q, want %q", p.Type, "paragraph")
+	table := root.Children[0]
+	if table.Type != "table" {
+		t.Fatalf("table.Type: got %q, want %q", table.Type, "table")
 	}
-	if len(p.Children) != 1 {
-		t.Fatalf("paragraph.Children: got %d, want 1 (one inlineMath spanning the full input); got %+v", len(p.Children), p.Children)
+	if len(table.Align) != 3 {
+		t.Fatalf("table.Align: got %d slots, want 3", len(table.Align))
 	}
-	c := p.Children[0]
-	if c.Type != "inlineMath" {
-		t.Errorf("paragraph.Children[0].Type: got %q, want %q (transport-only: mismatched braces do NOT invalidate the match)", c.Type, "inlineMath")
+	if table.Align[0] == nil || *table.Align[0] != "left" {
+		t.Errorf("table.Align[0]: got %v, want *\"left\"", table.Align[0])
 	}
-	if c.Value != "\\frac{a}{b" {
-		t.Errorf("paragraph.Children[0].Value: got %q, want %q (unbalanced `{` rides through inside value byte-for-byte; no brace-balance check, no LaTeX validation)", c.Value, "\\frac{a}{b")
+	if table.Align[1] != nil {
+		t.Errorf("table.Align[1]: got *%q, want nil (AlignNone must map to a nil slot; mdast convention is JSON null, NOT the string \"none\")", *table.Align[1])
+	}
+	if table.Align[2] == nil || *table.Align[2] != "right" {
+		t.Errorf("table.Align[2]: got %v, want *\"right\"", table.Align[2])
+	}
+	if len(table.Children) == 0 {
+		t.Fatalf("table.Children: got 0 rows, want >= 1")
+	}
+	for ri, row := range table.Children {
+		if row.Type != "tableRow" {
+			t.Errorf("row[%d].Type: got %q, want %q", ri, row.Type, "tableRow")
+		}
+		for ci, cell := range row.Children {
+			if cell.Type != "tableCell" {
+				t.Errorf("row[%d].cell[%d].Type: got %q, want %q", ri, ci, cell.Type, "tableCell")
+			}
+			if cell.Align != nil {
+				t.Errorf("row[%d].cell[%d].Align: got non-nil %v, want nil (mdast tableCell carries no align field; alignment is per-column on table)", ri, ci, cell.Align)
+			}
+		}
+	}
+}
+
+// A closed `$$...$$` block is one leaf `math` node: its body bytes ride
+// through byte-for-byte with the trailing newline and without the closing
+// fence (mhchem and a leading space included: transport only, the inline
+// currency predicates do not apply), and `meta` is nil (CONTEXT.md `math
+// node`; the compensation predicate must not misfire on the closed case).
+func TestTranslateClosedDisplayMathEmitsMathNode(t *testing.T) {
+	cases := []struct {
+		name, src, value string
+	}{
+		{"frac", "$$\n\\frac{a}{b}\n$$\n", "\\frac{a}{b}\n"},
+		{"mhchem", "$$\n\\ce{H2O}\n$$\n", "\\ce{H2O}\n"},
+		{"leading-space-not-currency", "$$\n x\n$$\n", " x\n"},
+		{"plain", "$$\nx\n$$\n", "x\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(c.src)
+			r, err := parse.Parse(src)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			root := Translate(r.Doc, src, Options{})
+			if len(root.Children) != 1 {
+				t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
+			}
+			m := root.Children[0]
+			if m.Type != "math" {
+				t.Fatalf("Type: got %q, want %q", m.Type, "math")
+			}
+			if m.Value != c.value {
+				t.Errorf("Value: got %q, want %q", m.Value, c.value)
+			}
+			if m.Meta != nil {
+				t.Errorf("Meta: got *%q, want nil", *m.Meta)
+			}
+			if len(m.Children) != 0 {
+				t.Errorf("Children: got %d, want 0 (math is a leaf)", len(m.Children))
+			}
+		})
+	}
+}
+
+// Inline `$` in one paragraph: predicate-passing inlineMath survives; a span
+// failing the currency predicates is demoted to text and coalesced with its
+// neighbours; the library's greedy match whose predicates pass on the
+// original bytes stays one inlineMath, inner `$` included; an unclosed `$`
+// rides through as text; mismatched braces do not invalidate a match (no
+// LaTeX validation).
+func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
+	cases := []struct {
+		name   string
+		src    string
+		types  []string
+		values []string
+	}{
+		{"valid-math-survives", "Use $x$ and $y$.", []string{"text", "inlineMath", "text", "inlineMath", "text"}, []string{"Use ", "x", " and ", "y", "."}},
+		{"currency-demoted-and-coalesced", "It costs $5 and they had $10", []string{"text"}, []string{"It costs $5 and they had $10"}},
+		{"greedy-match-converges", "$5 and $x$", []string{"inlineMath"}, []string{"5 and $x"}},
+		{"unclosed-is-text", "prose $x = 5 still prose", []string{"text"}, []string{"prose $x = 5 still prose"}},
+		{"mismatched-braces-ride-through", "$\\frac{a}{b$", []string{"inlineMath"}, []string{"\\frac{a}{b"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(c.src)
+			r, err := parse.Parse(src)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			root := Translate(r.Doc, src, Options{})
+			if len(root.Children) != 1 {
+				t.Fatalf("root.Children: got %d, want 1", len(root.Children))
+			}
+			p := root.Children[0]
+			if p.Type != "paragraph" {
+				t.Fatalf("Type: got %q, want %q", p.Type, "paragraph")
+			}
+			if len(p.Children) != len(c.types) {
+				t.Fatalf("paragraph.Children: got %d, want %d; got %+v", len(p.Children), len(c.types), p.Children)
+			}
+			for i := range c.types {
+				if p.Children[i].Type != c.types[i] {
+					t.Errorf("paragraph.Children[%d].Type: got %q, want %q", i, p.Children[i].Type, c.types[i])
+				}
+				if p.Children[i].Value != c.values[i] {
+					t.Errorf("paragraph.Children[%d].Value: got %q, want %q", i, p.Children[i].Value, c.values[i])
+				}
+			}
+		})
 	}
 }

@@ -8,59 +8,83 @@ tests = "go test -list . ./..."
 [[promise]]
 name = "utf8-only"
 says = "UTF-8 only."
-source = "docs/adr/0001-input-encoding-and-normalization.md:24"
-check = ["test TestInvalidUTF8ReturnsTypedReadError, TestLeadingInvalidUTF8StdinHardErrors"]
+source = "docs/adr/0001-input-encoding-and-normalization.md:17"
+check = ["test TestInvalidUTF8ReturnsTypedReadError, TestInvalidUTF8StdinHardErrors"]
 
 [[promise]]
 name = "bad-bytes-never-degrade"
 says = "Bad bytes never silently degrade output."
-source = "docs/adr/0001-input-encoding-and-normalization.md:38"
-check = ["test TestLeadingInvalidUTF8StdinHardErrors, TestMidDocumentInvalidUTF8StdinHardErrors"]
+source = "docs/adr/0001-input-encoding-and-normalization.md:31"
+check = ["test TestInvalidUTF8StdinHardErrors"]
 
 [[promise]]
 name = "column-counts-code-points"
 says = "`position.column` counts UTF-8 code points within the normalized line."
-source = "docs/adr/0001-input-encoding-and-normalization.md:32"
+source = "docs/adr/0001-input-encoding-and-normalization.md:25"
 check = ["test TestFixtures"]
 
 [[promise]]
 name = "offset-into-normalized"
 says = "`position.offset` is a byte offset into the normalized (LF-only, post-BOM-strip) document."
-source = "docs/adr/0001-input-encoding-and-normalization.md:33"
-check = ["test TestFixtures, TestByteLengthReflectsBothTransforms"]
+source = "docs/adr/0001-input-encoding-and-normalization.md:26"
+check = ["test TestFixtures, TestReadNormalizesBOMAndLineEndingsOnly"]
 
 [[promise]]
 name = "toml-fence-is-body"
 says = "a document starting with `+++` is parsed as body content"
-source = "docs/adr/0002-goldmark-extension-libraries.md:19"
+source = "docs/adr/0002-goldmark-extension-libraries.md:17"
 check = ["test TestFixtures"]
 
 [[promise]]
 name = "release-refuses-bad-desc"
 says = "The script refuses a desc that is empty, over Homebrew's 80 characters"
-source = "docs/adr/0003-release-pipeline.md:39"
+source = "docs/adr/0003-release-pipeline.md:29"
 check = ["test TestReleaseDryRunRefusesBadDesc, TestReleaseDryRunRendersFormulaWithDesc"]
 
 [[promise]]
 name = "version-from-tag"
 says = "the workflow is the only thing that stamps `cli.Version`"
-source = "docs/adr/0003-release-pipeline.md:46"
+source = "docs/adr/0003-release-pipeline.md:35"
 check = ["test TestReleaseWorkflowBuildIsStaticallyLinked, TestVersionFlagUsesBuildStampedVariable"]
 
 [[promise]]
 name = "currency-rule-demote"
 says = "Currency rule fidelity — translate-layer demote-only post-pass."
-source = "docs/adr/0004-math-extension-library.md:25"
-check = ["test TestTranslateCurrencyPostPassDemotesPredicateFailingInlineMath, TestTranslateCurrencyPostPassDoesNotDemoteValidInlineMath"]
+source = "docs/adr/0004-math-extension-library.md:17"
+check = ["test TestTranslateInlineDollarParagraphChildren"]
 
 [[promise]]
 name = "unclosed-display-math"
 says = "The `translate` predicate inspects source bytes after `MathBlock.Lines().Last().Stop`"
-source = "docs/adr/0004-math-extension-library.md:29"
-check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren, TestTranslateClosedDisplayMathStillEmitsMathNode"]
+source = "docs/adr/0004-math-extension-library.md:21"
+check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren, TestTranslateClosedDisplayMathEmitsMathNode"]
 
 [[promise]]
 name = "formula-not-for-agents"
 says = "It never marks the formula `# audience: agent`"
-source = "docs/adr/0003-release-pipeline.md:39"
+source = "docs/adr/0003-release-pipeline.md:29"
 check = ["test TestReleaseDryRunRendersFormulaWithDesc"]
+
+[[promise]]
+name = "invalid-utf8-hard-error"
+says = "Exit `1` with `md2json: <path>:<line>:<col>: invalid utf-8 byte at offset <N>` on stderr, never a silent U+FFFD"
+source = "docs/adr/0001-input-encoding-and-normalization.md:19"
+check = ["test TestInvalidUTF8StdinHardErrors"]
+
+[[promise]]
+name = "static-binary"
+says = "Every dependency is pure Go, so the internal linker gives a static binary"
+source = "docs/adr/0003-release-pipeline.md:13"
+check = ["test TestReleaseWorkflowBuildIsStaticallyLinked"]
+
+[[promise]]
+name = "sha256sums"
+says = "**`shasum -a 256`** writes `SHA256SUMS`"
+source = "docs/adr/0003-release-pipeline.md:19"
+check = ["test TestReleaseWorkflowPublishesSHA256SUMS"]
+
+[[promise]]
+name = "asset-names"
+says = "**Assets are named `md2json-<goos>-<goarch>[.exe]`**"
+source = "docs/adr/0003-release-pipeline.md:23"
+check = ["test TestReleaseWorkflowProducesUnambiguousAssetFilenames"]
