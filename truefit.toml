@@ -9,13 +9,13 @@ tests = "go test -list . ./..."
 name = "utf8-only"
 says = "UTF-8 only."
 source = "docs/adr/0001-input-encoding-and-normalization.md:24"
-check = ["test TestInvalidUTF8ReturnsTypedReadError, TestLeadingInvalidUTF8StdinHardErrors"]
+check = ["test TestInvalidUTF8ReturnsTypedReadError, TestInvalidUTF8StdinHardErrors"]
 
 [[promise]]
 name = "bad-bytes-never-degrade"
 says = "Bad bytes never silently degrade output."
 source = "docs/adr/0001-input-encoding-and-normalization.md:38"
-check = ["test TestLeadingInvalidUTF8StdinHardErrors, TestMidDocumentInvalidUTF8StdinHardErrors"]
+check = ["test TestInvalidUTF8StdinHardErrors"]
 
 [[promise]]
 name = "column-counts-code-points"

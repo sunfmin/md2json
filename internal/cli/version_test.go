@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -23,19 +24,33 @@ import (
 //     uses at link time) changes the `-V` output. Restoring the original
 //     value in `t.Cleanup` keeps the test suite hermetic.
 func TestVersionFlagUsesBuildStampedVariable(t *testing.T) {
-	// Default value half: the `-V` output must include the current `Version`.
-	stdout, stderr, exit := run(t, []string{"md2json", "-V"}, "")
-	if exit != 0 {
-		t.Fatalf("exit code: got %d, want 0", exit)
-	}
-	if stderr != "" {
-		t.Errorf("stderr should be empty on -V, got %q", stderr)
-	}
+	// Default value half: `-V` and `--version` print the same line, naming
+	// md2json and the current `Version`, which holds a digit.
 	if Version == "" {
 		t.Fatalf("Version package var should default to a non-empty placeholder; got empty string")
 	}
-	if !strings.Contains(stdout, Version) {
-		t.Errorf("default -V output should contain Version=%q, got %q", Version, stdout)
+	var outputs []string
+	for _, flag := range []string{"-V", "--version"} {
+		stdout, stderr, exit := run(t, []string{"md2json", flag}, "")
+		if exit != 0 {
+			t.Fatalf("%s exit code: got %d, want 0", flag, exit)
+		}
+		if stderr != "" {
+			t.Errorf("stderr should be empty on %s, got %q", flag, stderr)
+		}
+		if !strings.Contains(stdout, Version) {
+			t.Errorf("default %s output should contain Version=%q, got %q", flag, Version, stdout)
+		}
+		if !strings.Contains(stdout, "md2json") {
+			t.Errorf("%s output should contain `md2json`, got %q", flag, stdout)
+		}
+		if !regexp.MustCompile(`\d`).MatchString(stdout) {
+			t.Errorf("%s output should contain a digit, got %q", flag, stdout)
+		}
+		outputs = append(outputs, stdout)
+	}
+	if outputs[0] != outputs[1] {
+		t.Errorf("-V and --version produced different output:\n-V: %q\n--version: %q", outputs[0], outputs[1])
 	}
 
 	// Override half: stamping Version at "link time" (here simulated by

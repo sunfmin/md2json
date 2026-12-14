@@ -29,22 +29,6 @@ const wantEnvelopeNoPosition = `{"frontmatter":null,"ast":{"type":"root","childr
 // `md2json < empty.md`: same envelope but with a zero-width `position` on root.
 const wantEnvelopeDefault = `{"frontmatter":null,"ast":{"type":"root","children":[],"position":{"start":{"line":1,"column":1,"offset":0},"end":{"line":1,"column":1,"offset":0}}}}`
 
-// S01 Test 1, re-pinned for S03 (criterion #1): empty stdin under
-// `--no-position` produces exactly the no-position envelope, exit 0. This is
-// the v1 ship criterion's first half.
-func TestEmptyStdinNoPositionEmitsEnvelope(t *testing.T) {
-	stdout, stderr, exit := run(t, []string{"md2json", "--no-position"}, "")
-	if stdout != wantEnvelopeNoPosition {
-		t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, wantEnvelopeNoPosition)
-	}
-	if stderr != "" {
-		t.Errorf("stderr should be empty, got %q", stderr)
-	}
-	if exit != 0 {
-		t.Errorf("exit code: got %d, want 0", exit)
-	}
-}
-
 // S03 Test 1 (tracer bullet, criterion #2): empty stdin in DEFAULT mode (no
 // flags) produces the envelope WITH a zero-width `position` on `root`. This is
 // the v1 ship criterion's second half and is what drives the real pipeline
@@ -64,92 +48,6 @@ func TestEmptyStdinDefaultEmitsEnvelopeWithPosition(t *testing.T) {
 	}
 }
 
-// Test 3 (criterion #2): a positional FILE argument is accepted and its bytes
-// are read off disk. At S01 we still emit the hard-coded envelope regardless
-// of the file's contents.
-func TestPositionalFileEmitsEnvelope(t *testing.T) {
-	// Create a real readable file via testing.TempDir so the disk-read code
-	// path is exercised. Contents are deliberately empty: S01's contract here
-	// is only "positional FILE is accepted, bytes are read off disk." S04
-	// re-pinned this to use an empty file because the translate stage now
-	// produces real children from non-empty content; any non-empty fixture
-	// would force this test to assert on heading/paragraph shape, which is
-	// owned by S04's own fixtures, not by this test.
-	tmp := t.TempDir()
-	path := tmp + "/any.md"
-	if err := os.WriteFile(path, nil, 0o644); err != nil {
-		t.Fatalf("write temp file: %v", err)
-	}
-	// Re-pinned in S03: pass --no-position so the envelope check stays byte-
-	// exact against the no-position constant. S01's contract here is only
-	// "positional FILE is accepted, bytes are read"; the envelope shape is now
-	// owned by S03.
-	stdout, stderr, exit := run(t, []string{"md2json", "--no-position", path}, "")
-	if stdout != wantEnvelopeNoPosition {
-		t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, wantEnvelopeNoPosition)
-	}
-	if stderr != "" {
-		t.Errorf("stderr should be empty, got %q", stderr)
-	}
-	if exit != 0 {
-		t.Errorf("exit code: got %d, want 0", exit)
-	}
-}
-
-// Test 3b (criterion #2, observability half): a missing FILE is observable as
-// a non-zero exit code. The criterion explicitly allows the error path to be
-// unpolished at S01 — later slices pin the exact stderr line and exit code 2.
-// What S01 must guarantee is that the file is actually opened (not just
-// shrugged off), which is detectable as "missing file != exit 0".
-func TestMissingPositionalFileObservable(t *testing.T) {
-	tmp := t.TempDir()
-	path := tmp + "/does-not-exist.md"
-	_, _, exit := run(t, []string{"md2json", path}, "")
-	if exit == 0 {
-		t.Errorf("missing file should produce non-zero exit, got 0")
-	}
-}
-
-// Test 4 (criterion #3): the literal "-" positional is the stdin sentinel and
-// behaves identically to omitting the positional. Both produce the empty
-// envelope from whatever stdin contained. Re-pinned in S03 to use
-// --no-position so the byte-exact comparison stays valid.
-func TestStdinSentinelDashBehavesLikeNoPositional(t *testing.T) {
-	stdout, stderr, exit := run(t, []string{"md2json", "--no-position", "-"}, "")
-	if stdout != wantEnvelopeNoPosition {
-		t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, wantEnvelopeNoPosition)
-	}
-	if stderr != "" {
-		t.Errorf("stderr should be empty, got %q", stderr)
-	}
-	if exit != 0 {
-		t.Errorf("exit code: got %d, want 0", exit)
-	}
-}
-
-// Test 6 (criterion #5): -h and -V exit 0 with placeholder output. The exact
-// bytes are pinned by later slices; S01's contract is only that they do not
-// fail.
-func TestHelpAndVersionExitZero(t *testing.T) {
-	cases := []struct {
-		name string
-		argv []string
-	}{
-		{"-h", []string{"md2json", "-h"}},
-		{"--help", []string{"md2json", "--help"}},
-		{"-V", []string{"md2json", "-V"}},
-		{"--version", []string{"md2json", "--version"}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			_, _, exit := run(t, c.argv, "")
-			if exit != 0 {
-				t.Errorf("exit code: got %d, want 0", exit)
-			}
-		})
-	}
-}
-
 // S03 Test 2 (criterion #3): --frontmatter-only on an empty document emits
 // just the JSON literal `null` (no envelope, no trailing newline), exit 0.
 // The flag short-circuits BEFORE translate per the PRD pipeline rule. This
@@ -166,65 +64,6 @@ func TestFrontmatterOnlyEmptyDocEmitsNull(t *testing.T) {
 	}
 	if exit != 0 {
 		t.Errorf("exit code: got %d, want 0", exit)
-	}
-}
-
-// S02 Test 1 (tracer bullet, criteria #1 + #3): end-to-end bad-UTF-8 path.
-// A leading 0xFF byte on stdin produces exit 1, the canonical stderr line with
-// the literal "-" path token (criterion #3), and nothing on stdout. This drives
-// the introduction of the read module + the cli wiring that routes a typed
-// read-stage error into the canonical stderr line.
-func TestLeadingInvalidUTF8StdinHardErrors(t *testing.T) {
-	stdout, stderr, exit := run(t, []string{"md2json"}, "\xFF")
-	wantStderr := "md2json: -:1:1: invalid utf-8 byte at offset 0\n"
-	if stdout != "" {
-		t.Errorf("stdout should be empty on hard error, got %q", stdout)
-	}
-	if stderr != wantStderr {
-		t.Errorf("stderr mismatch\n  got:  %q\n  want: %q", stderr, wantStderr)
-	}
-	if exit != 1 {
-		t.Errorf("exit code: got %d, want 1", exit)
-	}
-}
-
-// S02 Test 2 (criterion #2): a mid-document bad-UTF-8 sequence (valid prefix
-// "hi\nworld" then 0xC3 0x28 — 0xC3 introduces a 2-byte sequence but 0x28 is
-// not a continuation byte) produces the canonical stderr line with the byte
-// offset of the first bad byte (8), line 2, column 6 (one past "world").
-func TestMidDocumentInvalidUTF8StdinHardErrors(t *testing.T) {
-	in := "hi\nworld\xC3\x28"
-	stdout, stderr, exit := run(t, []string{"md2json"}, in)
-	wantStderr := "md2json: -:2:6: invalid utf-8 byte at offset 8\n"
-	if stdout != "" {
-		t.Errorf("stdout should be empty on hard error, got %q", stdout)
-	}
-	if stderr != wantStderr {
-		t.Errorf("stderr mismatch\n  got:  %q\n  want: %q", stderr, wantStderr)
-	}
-	if exit != 1 {
-		t.Errorf("exit code: got %d, want 1", exit)
-	}
-}
-
-// Test 7 (criterion #6): an unknown flag exits non-zero. The exact code (2)
-// and the canonical stderr regex are pinned by S11; S01 only needs the
-// rejection signal.
-func TestUnknownFlagExitsNonZero(t *testing.T) {
-	cases := []struct {
-		name string
-		argv []string
-	}{
-		{"--no-such-flag", []string{"md2json", "--no-such-flag"}},
-		{"-z", []string{"md2json", "-z"}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			_, _, exit := run(t, c.argv, "")
-			if exit == 0 {
-				t.Errorf("unknown flag should produce non-zero exit, got 0")
-			}
-		})
 	}
 }
 
@@ -301,35 +140,6 @@ func TestDocumentScopedErrorUsesZeroPositionSentinel(t *testing.T) {
 	}
 }
 
-// S12 Test 5 (criterion #3): `-V` / `--version` writes a version string to
-// stdout, exit 0. Both forms produce identical output. The exact version
-// string is left to S13's release pipeline; this test only enforces shape
-// (contains `md2json`, contains a digit, single line modulo trailing \n).
-func TestVersionFlagPrintsVersion(t *testing.T) {
-	for _, flag := range []string{"-V", "--version"} {
-		t.Run(flag, func(t *testing.T) {
-			stdout, stderr, exit := run(t, []string{"md2json", flag}, "")
-			if exit != 0 {
-				t.Errorf("exit code: got %d, want 0", exit)
-			}
-			if stderr != "" {
-				t.Errorf("stderr should be empty on %s, got %q", flag, stderr)
-			}
-			if !strings.Contains(stdout, "md2json") {
-				t.Errorf("version output should contain `md2json`, got %q", stdout)
-			}
-			if !regexp.MustCompile(`\d`).MatchString(stdout) {
-				t.Errorf("version output should contain a digit, got %q", stdout)
-			}
-		})
-	}
-	stdoutShort, _, _ := run(t, []string{"md2json", "-V"}, "")
-	stdoutLong, _, _ := run(t, []string{"md2json", "--version"}, "")
-	if stdoutShort != stdoutLong {
-		t.Errorf("-V and --version produced different output:\n-V: %q\n--version: %q", stdoutShort, stdoutLong)
-	}
-}
-
 // S12 Test 4 (criterion #2): `-h` / `--help` writes a usage message to stdout
 // that names every v1 flag and the positional `FILE` / `-` convention. Exit 0,
 // stderr empty. Both forms produce identical output.
@@ -400,6 +210,10 @@ func TestOutputFlagWritesEnvelopeToFile(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			outPath := tmp + "/out-" + c.name + ".json"
+			// An existing file is truncated, then rewritten.
+			if err := os.WriteFile(outPath, []byte("STALE BYTES THAT MUST BE REMOVED"), 0o644); err != nil {
+				t.Fatalf("seed file: %v", err)
+			}
 			stdout, stderr, exit := run(t, c.mk(outPath), "")
 			if exit != 0 {
 				t.Errorf("exit code: got %d, want 0; stderr=%q", exit, stderr)
@@ -418,27 +232,6 @@ func TestOutputFlagWritesEnvelopeToFile(t *testing.T) {
 				t.Errorf("output file contents mismatch\n  got:  %q\n  want: %q", got, wantEnvelopeNoPosition)
 			}
 		})
-	}
-}
-
-// S12 Test 3b (criterion #1, truncate half): `-o` on an existing file
-// truncates first; the file does not accumulate prior contents.
-func TestOutputFlagTruncatesExistingFile(t *testing.T) {
-	tmp := t.TempDir()
-	outPath := tmp + "/already.json"
-	if err := os.WriteFile(outPath, []byte("STALE BYTES THAT MUST BE REMOVED"), 0o644); err != nil {
-		t.Fatalf("seed file: %v", err)
-	}
-	_, _, exit := run(t, []string{"md2json", "--no-position", "-o", outPath}, "")
-	if exit != 0 {
-		t.Errorf("exit code: got %d, want 0", exit)
-	}
-	got, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatalf("read output file: %v", err)
-	}
-	if string(got) != wantEnvelopeNoPosition {
-		t.Errorf("output file should be truncated then rewritten\n  got:  %q\n  want: %q", got, wantEnvelopeNoPosition)
 	}
 }
 
@@ -466,38 +259,6 @@ func TestMissingFilePreInputUsageError(t *testing.T) {
 	}
 	if m[2] != "0" || m[3] != "0" {
 		t.Errorf("pre-input usage error position: got %s:%s, want 0:0", m[2], m[3])
-	}
-}
-
-// S12 Test 1 (criterion #4 + criterion #9 pre-input half): an unknown flag is a
-// pre-input usage error. The stderr line uses the literal program name
-// `md2json` as the `<path>` token and the `:0:0:` sentinel; exit code is 2
-// (usage error, distinct from 1 = document-scoped parse error). Stdout stays
-// empty so callers branching on `$?` don't see a stray byte.
-func TestUnknownFlagPreInputUsageError(t *testing.T) {
-	stdout, stderr, exit := run(t, []string{"md2json", "--no-such-flag"}, "")
-	if stdout != "" {
-		t.Errorf("stdout should be empty on usage error, got %q", stdout)
-	}
-	if exit != 2 {
-		t.Errorf("exit code: got %d, want 2", exit)
-	}
-	// Stderr must be exactly one line matching the canonical regex with
-	// `<path>` = `md2json` and position `0:0`.
-	canonical := regexp.MustCompile(`^md2json: ([^:]+):(\d+):(\d+): (.+)\n$`)
-	m := canonical.FindStringSubmatch(stderr)
-	if m == nil {
-		t.Fatalf("stderr does not match canonical regex: %q", stderr)
-	}
-	if m[1] != "md2json" {
-		t.Errorf("pre-input usage error <path> token: got %q, want %q", m[1], "md2json")
-	}
-	if m[2] != "0" || m[3] != "0" {
-		t.Errorf("pre-input usage error position: got %s:%s, want 0:0", m[2], m[3])
-	}
-	if !strings.Contains(strings.ToLower(m[4]), "no-such-flag") &&
-		!strings.Contains(strings.ToLower(m[4]), "unknown") {
-		t.Errorf("stderr message should mention the bad flag or be an 'unknown flag' diagnostic, got %q", m[4])
 	}
 }
 
@@ -549,5 +310,97 @@ func TestDoubleDashMakesFlagLikeArgumentAPath(t *testing.T) {
 	want := `{"frontmatter":null,"ast":{"type":"root","children":[{"type":"heading","depth":1,"children":[{"type":"text","value":"h"}]}]}}`
 	if stdout != want || stderr != "" || exit != 0 {
 		t.Errorf("got stdout %q, stderr %q, exit %d; want stdout %q", stdout, stderr, exit, want)
+	}
+}
+
+// Empty input under `--no-position` emits exactly the no-position envelope,
+// exit 0, whether it comes from stdin, from the `-` stdin sentinel, or from
+// a positional FILE read off disk. The first is the v1 ship criterion's
+// first half.
+func TestEmptyInputNoPositionEmitsEnvelope(t *testing.T) {
+	emptyFile := t.TempDir() + "/any.md"
+	if err := os.WriteFile(emptyFile, nil, 0o644); err != nil {
+		t.Fatalf("write temp file: %v", err)
+	}
+	cases := []struct {
+		name string
+		argv []string
+	}{
+		{"stdin", []string{"md2json", "--no-position"}},
+		{"dash-sentinel", []string{"md2json", "--no-position", "-"}},
+		{"positional-file", []string{"md2json", "--no-position", emptyFile}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			stdout, stderr, exit := run(t, c.argv, "")
+			if stdout != wantEnvelopeNoPosition {
+				t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, wantEnvelopeNoPosition)
+			}
+			if stderr != "" {
+				t.Errorf("stderr should be empty, got %q", stderr)
+			}
+			if exit != 0 {
+				t.Errorf("exit code: got %d, want 0", exit)
+			}
+		})
+	}
+}
+
+// Invalid UTF-8 on stdin is a hard error: nothing on stdout, the canonical
+// positioned stderr line with the `-` path token, exit 1. A leading invalid
+// byte sits at 1:1, offset 0; one mid-document at its own line and column.
+func TestInvalidUTF8StdinHardErrors(t *testing.T) {
+	cases := []struct {
+		name, in, stderr string
+	}{
+		{"leading", "\xFF", "md2json: -:1:1: invalid utf-8 byte at offset 0\n"},
+		{"mid-document", "hi\nworld\xC3\x28", "md2json: -:2:6: invalid utf-8 byte at offset 8\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			stdout, stderr, exit := run(t, []string{"md2json"}, c.in)
+			if stdout != "" {
+				t.Errorf("stdout should be empty on hard error, got %q", stdout)
+			}
+			if stderr != c.stderr {
+				t.Errorf("stderr mismatch\n  got:  %q\n  want: %q", stderr, c.stderr)
+			}
+			if exit != 1 {
+				t.Errorf("exit code: got %d, want 1", exit)
+			}
+		})
+	}
+}
+
+// An unknown flag is a pre-input usage error: the stderr line uses the
+// literal program name `md2json` as the `<path>` token and the `:0:0:`
+// sentinel, exit 2 (usage error, distinct from 1 = document-scoped parse
+// error), and stdout stays empty so callers branching on `$?` don't see a
+// stray byte. Long and short forms alike.
+func TestUnknownFlagPreInputUsageError(t *testing.T) {
+	for _, flag := range []string{"--no-such-flag", "-z"} {
+		t.Run(flag, func(t *testing.T) {
+			stdout, stderr, exit := run(t, []string{"md2json", flag}, "")
+			if stdout != "" {
+				t.Errorf("stdout should be empty on usage error, got %q", stdout)
+			}
+			if exit != 2 {
+				t.Errorf("exit code: got %d, want 2", exit)
+			}
+			canonical := regexp.MustCompile(`^md2json: ([^:]+):(\d+):(\d+): (.+)\n$`)
+			m := canonical.FindStringSubmatch(stderr)
+			if m == nil {
+				t.Fatalf("stderr does not match canonical regex: %q", stderr)
+			}
+			if m[1] != "md2json" {
+				t.Errorf("pre-input usage error <path> token: got %q, want %q", m[1], "md2json")
+			}
+			if m[2] != "0" || m[3] != "0" {
+				t.Errorf("pre-input usage error position: got %s:%s, want 0:0", m[2], m[3])
+			}
+			if !strings.Contains(m[4], flag) {
+				t.Errorf("stderr message should name the bad flag %q, got %q", flag, m[4])
+			}
+		})
 	}
 }
