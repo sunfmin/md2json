@@ -1,6 +1,9 @@
 # How factorium gates, cuts and keeps this repo (`factorium help factorium-toml`).
 [gate]
 fast = "./gate.sh"
+# `./gate.sh` took 11s under `factorium worker exclusive` after the Go build
+# cache was emptied, at a load of 141% to 162% of the 18 cores (factorium's
+# `load`). Twice that is far under the 600s floor `agent-cli help gate` sets.
 fast_limit = 600
 # Records a fit's own command rewrites whole: on a merge conflict take
 # either side and run it again.
