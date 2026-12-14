@@ -180,6 +180,9 @@ jobs:
     # whole release. Set the secret to enable.
     if: ${{ github.repository == 'sunfmin/md2json' }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Download SHA256SUMS
         uses: actions/download-artifact@v4
         with:
@@ -191,59 +194,12 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
-          # Pull each line's hash out of the manifest by asset filename.
-          sha() { awk -v n="$1" '$2==n {print $1}' dist/SHA256SUMS; }
-          DARWIN_AMD64=$(sha md2json-darwin-amd64)
-          DARWIN_ARM64=$(sha md2json-darwin-arm64)
-          LINUX_AMD64=$(sha md2json-linux-amd64)
-          LINUX_ARM64=$(sha md2json-linux-arm64)
-          for v in DARWIN_AMD64 DARWIN_ARM64 LINUX_AMD64 LINUX_ARM64; do
-            if [ -z "${!v}" ]; then
-              echo "missing SHA256 for $v in SHA256SUMS" >&2; exit 1
-            fi
-          done
+          # packaging/release.sh is the one place the formula's text, its
+          # desc among it, is written from; it refuses a desc off the tap's
+          # standard.
           mkdir -p out/Formula
-          cat > out/Formula/md2json.rb <<EOF
-          class Md2json < Formula
-            desc "Markdown to JSON CLI (CommonMark + GFM via goldmark, mdast-style envelope)"
-            homepage "https://github.com/sunfmin/md2json"
-            version "${VERSION}"
-
-            on_macos do
-              on_intel do
-                url "https://github.com/sunfmin/md2json/releases/download/${TAG}/md2json-darwin-amd64"
-                sha256 "${DARWIN_AMD64}"
-              end
-              on_arm do
-                url "https://github.com/sunfmin/md2json/releases/download/${TAG}/md2json-darwin-arm64"
-                sha256 "${DARWIN_ARM64}"
-              end
-            end
-
-            on_linux do
-              on_intel do
-                url "https://github.com/sunfmin/md2json/releases/download/${TAG}/md2json-linux-amd64"
-                sha256 "${LINUX_AMD64}"
-              end
-              on_arm do
-                url "https://github.com/sunfmin/md2json/releases/download/${TAG}/md2json-linux-arm64"
-                sha256 "${LINUX_ARM64}"
-              end
-            end
-
-            def install
-              binary = Dir["md2json-*"].first
-              bin.install binary => "md2json"
-            end
-
-            test do
-              assert_match "md2json #{version}", shell_output("#{bin}/md2json -V")
-            end
-          end
-          EOF
+          packaging/release.sh formula "${TAG}" dist/SHA256SUMS > out/Formula/md2json.rb
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Push formula to sunfmin/homebrew-tap
         env:

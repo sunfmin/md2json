@@ -311,7 +311,7 @@ func findMathBlock(n ast.Node) *mathjax.MathBlock {
 // Cross-ref PRD Testing Decisions §fixture #14 + ADR-0004 Decision 5 +
 // CONTEXT.md `Unclosed-display-math fall-through rule`.
 func TestParseUnclosedAndClosedDisplayMathHaveIdenticalLinesLastStop(t *testing.T) {
-	srcA := []byte("$$\nx\n")    // 5 bytes, unclosed, EOF after body LF
+	srcA := []byte("$$\nx\n")     // 5 bytes, unclosed, EOF after body LF
 	srcB := []byte("$$\nx\n$$\n") // 8 bytes, closed
 
 	rA, err := Parse(srcA)

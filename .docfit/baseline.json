@@ -1,0 +1,33 @@
+{
+  "CONTEXT.md": {
+    "bytes": 16793,
+    "paragraph": 1168
+  },
+  "docs/adr/0001-input-encoding-and-normalization.md": {
+    "bytes": 4374
+  },
+  "docs/adr/0002-goldmark-extension-libraries.md": {
+    "bytes": 4526,
+    "pointers": [
+      "format.go",
+      "parse.go"
+    ]
+  },
+  "docs/adr/0003-release-pipeline.md": {
+    "bytes": 8517,
+    "paragraph": 695,
+    "pointers": [
+      "factorium.toml"
+    ]
+  },
+  "docs/adr/0004-math-extension-library.md": {
+    "bytes": 12368,
+    "paragraph": 2215,
+    "pointers": [
+      "block.go",
+      "block_node.go",
+      "inline.go",
+      "mathjax_test.go"
+    ]
+  }
+}

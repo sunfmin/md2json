@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Negative (translate carries the currency-rule post-pass).** Per Decision 3, `translate` owns a ~30-LoC demote-only walk over each `*ast.InlineMath` that re-applies the three remark-math predicates.",
+  "source": "docs/adr/0004-math-extension-library.md:43",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

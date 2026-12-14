@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "CONTEXT.md `Dollar-sign math (transport-only)`, `remark-math currency rule`, `inlineMath` node, `math` node, and `Unclosed-display-math fall-through rule` pin the wire contract for the v1.x math Run.",
+  "source": "docs/adr/0004-math-extension-library.md:9",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

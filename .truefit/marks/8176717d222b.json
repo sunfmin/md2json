@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The `.exe` suffix only appears on Windows (so a macOS user does not download `md2json-darwin-arm64.exe` by accident from a tab-completed URL).",
+  "source": "docs/adr/0003-release-pipeline.md:33",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

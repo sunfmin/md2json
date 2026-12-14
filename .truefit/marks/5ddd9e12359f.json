@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Positive (fail-fast correctness).** Bad bytes never silently degrade output.",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:38",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

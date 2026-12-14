@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "`position.offset` is a byte offset into the normalized (LF-only, post-BOM-strip) document.",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:33",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

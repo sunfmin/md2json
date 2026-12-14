@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Test fixtures must cover: BOM-prefixed input, CRLF-only input, mixed CRLF/LF input, invalid-UTF-8 byte sequences (both leading and mid-document), and a small handful of \"very large but not pathological\" inputs.",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:42",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

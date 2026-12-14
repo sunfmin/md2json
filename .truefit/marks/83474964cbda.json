@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`ubuntu-latest` for linux/* + windows cross-compile + checksums + release publish; `macos-14` for darwin/* (the only runner family with an Apple Silicon host that can actually exec a darwin/arm64 binary). No self-hosted runners in v1.",
+  "source": "docs/adr/0003-release-pipeline.md:35",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

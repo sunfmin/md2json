@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`md2json` reads a single Markdown document and emits a JSON envelope whose nodes carry `position` (line / column / offset). Several upstream decisions about *how the raw bytes become a parseable, position-stable document* shape every downstream guarantee — the position values, the cross-platform stability of `line`/`column`/`offset`, the error behavior on bad bytes, and the OOM surface.",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:9",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

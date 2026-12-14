@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**YAML frontmatter** — use `go.abhg.dev/goldmark/frontmatter@v0.3.0` (`Extender`), configured with `Formats: []frontmatter.Format{frontmatter.YAML}`. This restricts the extension to YAML-only and **does not register the TOML format**, so a document starting with `+++` is parsed as body content (the leading `+++` line becomes a paragraph/text per CommonMark), matching the PRD's \"TOML frontmatter is out of scope\" rule without a runtime check in `parse`.",
+  "source": "docs/adr/0002-goldmark-extension-libraries.md:19",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

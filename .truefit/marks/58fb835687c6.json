@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Positive (single source of truth for the version string).** The `-V` output, the GitHub Release name, and the git tag all reference the same identifier (the tag) because the workflow is the only thing that stamps `cli.Version`. A `go install ./...@latest` user sees `dev` instead — acceptable, because the install path is meant for the head-of-trunk developer, not for the user who wants a stable tag.",
+  "source": "docs/adr/0003-release-pipeline.md:42",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

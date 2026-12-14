@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Negative (smoke matrix is asymmetric).** linux/arm64 and windows/amd64 are cross-compile-only; a real exec on those platforms only happens when a user downloads the asset.",
+  "source": "docs/adr/0003-release-pipeline.md:43",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

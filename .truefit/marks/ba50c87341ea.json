@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "Therefore the unclosed-vs-closed distinction is **not observable from the AST alone**. The `translate` predicate inspects source bytes after `MathBlock.Lines().Last().Stop`: walk forward, skip LF/blank lines, check whether the next non-blank line consists of two-or-more `$` chars followed by a (whitespace-only) tail.",
+  "source": "docs/adr/0004-math-extension-library.md:29",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Currency rule fidelity — translate-layer demote-only post-pass.**",
+  "source": "docs/adr/0004-math-extension-library.md:25",
+  "why": "a behaviour md2json keeps, tied to the test that breaks with it"
+}

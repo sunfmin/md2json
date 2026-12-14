@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The library implements the **matching-`$`-run rule** (verified at `probe/goldmark-mathjax/inline.go:24-52` — the inline parser scans char-by-char for a closing `$`-run whose length equals the opening run and whose follower-char is not `$`; there is NO check for whitespace after the opener, NO check for whitespace before the closer, NO check for digit after the closer). The **wire-contract currency rule** (CONTEXT.md `remark-math currency rule` — opener-followed-by-non-whitespace, closer-preceded-by-non-whitespace, closer-not-followed-by-digit) is therefore enforced one layer up by `translate`: a demote-only post-pass walks each `*ast.InlineMath` the library emits, re-applies the three predicates against the original source bytes, and demotes predicate-failing matches to `*ast.Text` covering the full original `$...$` range.",
+  "source": "docs/adr/0004-math-extension-library.md:25",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "pure remark-math).** The demote-only post-pass cannot recover a remark-math-valid inline-math span when the library has already greedy-consumed those bytes into a predicate-failing match.",
+  "source": "docs/adr/0004-math-extension-library.md:45",
+  "why": "context, rationale, a consequence, or a library's behaviour: no behaviour of md2json a test could break on"
+}
