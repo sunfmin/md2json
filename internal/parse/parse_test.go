@@ -34,46 +34,6 @@ func TestParseClosedFenceMapFrontmatter(t *testing.T) {
 	}
 }
 
-// TestParseUnclosedFenceTreatsAllAsBody pins the unclosed-fence rule:
-// opening `---` on line 1 with no closing fence MUST NOT lift any
-// frontmatter, regardless of whether the body coincidentally parses as
-// valid YAML. The whole document — including the `---` line — is body.
-// Acceptance criterion #2 for S09.
-func TestParseUnclosedFenceTreatsAllAsBody(t *testing.T) {
-	// `title: x` happens to be valid YAML; pre-S09 the goldmark/frontmatter
-	// extension would greedily consume it and silently lift {"title":"x"}.
-	// The unclosed-fence rule requires Frontmatter to stay nil and the body
-	// to include the leading `---` (as a ThematicBreak in goldmark terms).
-	src := []byte("---\ntitle: x\n")
-	r, err := Parse(src)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if r.Frontmatter != nil {
-		t.Errorf("Frontmatter: got %v, want nil (unclosed fence is body-only)", r.Frontmatter)
-	}
-	if r.Doc == nil {
-		t.Fatal("Doc should not be nil")
-	}
-	if r.Doc.ChildCount() == 0 {
-		t.Errorf("Doc should have body children (the `---` line is a thematic break); got 0")
-	}
-}
-
-// TestParseUnclosedFenceWithBodyOnlyYAMLScalar pins the same rule for the
-// case where the body would parse as a scalar (not a map). pre-S09 this
-// silently lifted `"title x y"` as a string-scalar frontmatter.
-func TestParseUnclosedFenceWithBodyOnlyYAMLScalar(t *testing.T) {
-	src := []byte("---\ntitle x y\n")
-	r, err := Parse(src)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if r.Frontmatter != nil {
-		t.Errorf("Frontmatter: got %v, want nil", r.Frontmatter)
-	}
-}
-
 // TestParseMalformedYAMLClosedFenceReturnsTypedError pins criterion #3:
 // malformed YAML between closed fences MUST return a typed
 // *InvalidFrontmatterError carrying source-relative line/col, not a bare
@@ -164,48 +124,6 @@ func TestParseNoFrontmatterDoc(t *testing.T) {
 	}
 	if r.Frontmatter != nil {
 		t.Errorf("Frontmatter: got %v, want nil", r.Frontmatter)
-	}
-}
-
-// TestParseClosedFenceScalarStringFrontmatter pins the scalar-passthrough
-// shape at the parse layer: a YAML scalar between closed fences becomes
-// the scalar's Go value (not a singleton map). Emit serializes it at the
-// top level under `--frontmatter-only` (S09 criteria #4 and #5).
-func TestParseClosedFenceScalarStringFrontmatter(t *testing.T) {
-	src := []byte("---\n\"hello\"\n---\n")
-	r, err := Parse(src)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if r.Frontmatter != "hello" {
-		t.Errorf("Frontmatter: got %v (%T), want %q (string)", r.Frontmatter, r.Frontmatter, "hello")
-	}
-}
-
-// TestParseClosedFenceScalarNumberFrontmatter pins the number scalar form.
-func TestParseClosedFenceScalarNumberFrontmatter(t *testing.T) {
-	src := []byte("---\n42\n---\n")
-	r, err := Parse(src)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	// yaml.v3 decodes integer scalars into Go int by default.
-	if r.Frontmatter != 42 {
-		t.Errorf("Frontmatter: got %v (%T), want 42 (int)", r.Frontmatter, r.Frontmatter)
-	}
-}
-
-// TestParseClosedFenceScalarNullFrontmatter pins the null scalar form.
-// (This is distinct from the empty-doc case: there an explicit `null`
-// scalar is between fences, vs there being no frontmatter at all.)
-func TestParseClosedFenceScalarNullFrontmatter(t *testing.T) {
-	src := []byte("---\nnull\n---\n")
-	r, err := Parse(src)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if r.Frontmatter != nil {
-		t.Errorf("Frontmatter: got %v (%T), want nil", r.Frontmatter, r.Frontmatter)
 	}
 }
 
@@ -353,5 +271,52 @@ func TestParseUnclosedAndClosedDisplayMathHaveIdenticalLinesLastStop(t *testing.
 	}
 	if stopA != stopB {
 		t.Errorf("A and B have different Lines().Last().Stop (A=%d, B=%d) — ADR-0004 Decision 5's premise (closed vs unclosed indistinguishable from AST alone) is broken; reopen ADR-0004", stopA, stopB)
+	}
+}
+
+// An unclosed `---` fence is body-only: no frontmatter, and the `---` line
+// parses as a thematic break among the body's children, whether or not the
+// lines after it would parse as YAML.
+func TestParseUnclosedFenceTreatsAllAsBody(t *testing.T) {
+	for _, src := range []string{"---\ntitle: x\n", "---\ntitle x y\n"} {
+		t.Run(src, func(t *testing.T) {
+			r, err := Parse([]byte(src))
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if r.Frontmatter != nil {
+				t.Errorf("Frontmatter: got %v, want nil (unclosed fence is body-only)", r.Frontmatter)
+			}
+			if r.Doc == nil {
+				t.Fatal("Doc should not be nil")
+			}
+			if r.Doc.ChildCount() == 0 {
+				t.Errorf("Doc should have body children (the `---` line is a thematic break); got 0")
+			}
+		})
+	}
+}
+
+// A closed fence holding a YAML scalar lifts the scalar itself, typed:
+// a string, an int, or nil for `null`.
+func TestParseClosedFenceScalarFrontmatter(t *testing.T) {
+	cases := []struct {
+		name, src string
+		want      any
+	}{
+		{"string", "---\n\"hello\"\n---\n", "hello"},
+		{"number", "---\n42\n---\n", 42},
+		{"null", "---\nnull\n---\n", nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r, err := Parse([]byte(c.src))
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if r.Frontmatter != c.want {
+				t.Errorf("Frontmatter: got %v (%T), want %v (%T)", r.Frontmatter, r.Frontmatter, c.want, c.want)
+			}
+		})
 	}
 }
