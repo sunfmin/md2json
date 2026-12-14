@@ -1894,3 +1894,20 @@ func TestTranslateInlineMathMismatchedBracesRideThroughAsValue(t *testing.T) {
 		t.Errorf("paragraph.Children[0].Value: got %q, want %q (unbalanced `{` rides through inside value byte-for-byte; no brace-balance check, no LaTeX validation)", c.Value, "\\frac{a}{b")
 	}
 }
+
+// The info string's remainder after its first space is `meta`, the first
+// word `lang` (CommonMark §4.5 info string, CONTEXT.md "mdast node-set v1").
+func TestTranslateFencedCodeBlockSplitsInfoIntoLangAndMeta(t *testing.T) {
+	src := []byte("```js title=\"a b.js\"\nx\n```\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	code := Translate(r.Doc, src, Options{}).Children[0]
+	if code.Lang == nil || *code.Lang != "js" {
+		t.Errorf("code.Lang: got %v, want *\"js\"", code.Lang)
+	}
+	if code.Meta == nil || *code.Meta != `title="a b.js"` {
+		t.Errorf("code.Meta: got %v, want *%q", code.Meta, `title="a b.js"`)
+	}
+}
