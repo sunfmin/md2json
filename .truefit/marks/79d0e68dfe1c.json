@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It never re-promotes or rescans: no library swap, no parser fork.",
+  "source": "docs/adr/0004-math-extension-library.md:17"
+}

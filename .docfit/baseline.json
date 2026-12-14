@@ -1,12 +1,1 @@
-{
-  "docs/adr/0004-math-extension-library.md": {
-    "bytes": 12368,
-    "paragraph": 2215,
-    "pointers": [
-      "block.go",
-      "block_node.go",
-      "inline.go",
-      "mathjax_test.go"
-    ]
-  }
-}
+{}
