@@ -196,7 +196,7 @@
   "measured": {
     "go": {
       "uncovered_lines": 83,
-      "test_seconds": 9.066
+      "test_seconds": 9.032
     }
   }
 }

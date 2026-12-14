@@ -1,0 +1,21 @@
+{
+  "tip": "394cb6ea256b63461351211f868bd4872941dbe1",
+  "from": "bfcaa822afa6dfbb6c782a42e1fd3a265469676d",
+  "pool": 3,
+  "drawn": {
+    "go": [
+      {
+        "name": "internal/translate/compensate_math.go:218:16: replace + with - in displayMathClosed",
+        "outcome": "killed"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:217:44: replace < with >= in displayMathClosed",
+        "outcome": "killed"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:217:44: replace < with <= in displayMathClosed",
+        "outcome": "survived"
+      }
+    ]
+  }
+}
