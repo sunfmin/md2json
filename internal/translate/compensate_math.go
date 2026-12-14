@@ -212,9 +212,9 @@ func displayMathClosed(lines *textm.Segments, src []byte) bool {
 		}
 		line := src[i:lineEnd]
 		// Skip blank / whitespace-only lines (per the library's IsBlank
-		// definition applied uniformly here — ASCII whitespace). One at
-		// EOF is no fence, so the check below answers unclosed.
-		if isAllASCIIWhitespace(line) && lineEnd < len(src) {
+		// definition applied uniformly here — ASCII whitespace). Past
+		// one at EOF the loop ends, answering unclosed.
+		if isAllASCIIWhitespace(line) {
 			i = lineEnd + 1
 			continue
 		}
