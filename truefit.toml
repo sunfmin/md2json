@@ -32,7 +32,7 @@ check = ["test TestFixtures, TestReadNormalizesBOMAndLineEndingsOnly"]
 [[promise]]
 name = "toml-fence-is-body"
 says = "a document starting with `+++` is parsed as body content"
-source = "docs/adr/0002-goldmark-extension-libraries.md:19"
+source = "docs/adr/0002-goldmark-extension-libraries.md:17"
 check = ["test TestFixtures"]
 
 [[promise]]

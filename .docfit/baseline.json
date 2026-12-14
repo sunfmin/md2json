@@ -1,11 +1,4 @@
 {
-  "docs/adr/0002-goldmark-extension-libraries.md": {
-    "bytes": 4526,
-    "pointers": [
-      "format.go",
-      "parse.go"
-    ]
-  },
   "docs/adr/0003-release-pipeline.md": {
     "bytes": 8516,
     "paragraph": 695
