@@ -1,8 +1,4 @@
 {
-  "CONTEXT.md": {
-    "bytes": 16793,
-    "paragraph": 1168
-  },
   "docs/adr/0001-input-encoding-and-normalization.md": {
     "bytes": 4374
   },
