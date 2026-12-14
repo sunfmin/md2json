@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Every node carries `position` (line / column / offset), so how the raw bytes become a parseable document decides the position values, their stability across platforms, the behaviour on bad bytes and the OOM surface.",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:9"
+}

@@ -1,7 +1,4 @@
 {
-  "docs/adr/0001-input-encoding-and-normalization.md": {
-    "bytes": 4374
-  },
   "docs/adr/0002-goldmark-extension-libraries.md": {
     "bytes": 4526,
     "pointers": [

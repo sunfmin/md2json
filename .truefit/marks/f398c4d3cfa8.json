@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Exit `1` with `md2json: <path>:<line>:<col>: invalid utf-8 byte at offset <N>` on stderr, never a silent U+FFFD: a partly corrupt file must not give an AST that looks fine.",
+  "source": "docs/adr/0001-input-encoding-and-normalization.md:19"
+}
