@@ -417,7 +417,7 @@ func TestReleaseWorkflowPublishesSHA256SUMS(t *testing.T) {
 // v1 ship-criterion envelope. The step must be gated on (or otherwise apply
 // to) linux/amd64 and darwin/arm64 — the two matrix entries whose runners
 // can actually exec a native binary in this matrix (ubuntu-latest and
-// macos-14 respectively).
+// macos-15 respectively).
 func TestReleaseWorkflowSmokeTestRunsShipCriterion(t *testing.T) {
 	doc := loadWorkflow(t)
 	steps := buildJobSteps(t, doc)
@@ -444,4 +444,23 @@ func TestReleaseWorkflowSmokeTestRunsShipCriterion(t *testing.T) {
 	if !(strings.Contains(smokeRun, "diff") || strings.Contains(smokeRun, "[ \"")) {
 		t.Errorf("smoke-test step runs the binary but does not diff/compare against the expected envelope; criterion #5 requires the workflow to fail on mismatch.\nstep:\n%s", smokeRun)
 	}
+}
+
+// TestReleaseWorkflowBuildChecksArtifactArch pins that each build reads the
+// GOARCH back out of the binary it just built and fails on a mismatch: a
+// darwin/amd64 binary is cross-compiled on an arm64 macOS runner (ADR-0003),
+// so the runner's own architecture says nothing about the artifact's.
+func TestReleaseWorkflowBuildChecksArtifactArch(t *testing.T) {
+	doc := loadWorkflow(t)
+	for _, raw := range buildJobSteps(t, doc) {
+		step, ok := asMap(raw)
+		if !ok {
+			continue
+		}
+		runNode, _ := step["run"].(string)
+		if strings.Contains(runNode, "go version -m") && strings.Contains(runNode, "GOARCH=${GOARCH}") {
+			return
+		}
+	}
+	t.Errorf("no build step reads the built binary's GOARCH back (`go version -m` against `GOARCH=${GOARCH}`); an artifact could ship for the runner's architecture instead of its matrix entry's")
 }
