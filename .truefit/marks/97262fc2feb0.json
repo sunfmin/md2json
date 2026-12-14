@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**`CGO_ENABLED=0`.** Every dependency is pure Go, so the internal linker gives a static binary and cross-compiles without an Apple toolchain; no `-extldflags '-static'`.",
+  "source": "docs/adr/0003-release-pipeline.md:13"
+}

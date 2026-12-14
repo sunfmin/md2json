@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**`shasum -a 256`** writes `SHA256SUMS`: it exists on both Ubuntu and macOS runners, `sha256sum` only on Linux.",
+  "source": "docs/adr/0003-release-pipeline.md:19"
+}

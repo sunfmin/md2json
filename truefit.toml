@@ -38,13 +38,13 @@ check = ["test TestFixtures"]
 [[promise]]
 name = "release-refuses-bad-desc"
 says = "The script refuses a desc that is empty, over Homebrew's 80 characters"
-source = "docs/adr/0003-release-pipeline.md:39"
+source = "docs/adr/0003-release-pipeline.md:29"
 check = ["test TestReleaseDryRunRefusesBadDesc, TestReleaseDryRunRendersFormulaWithDesc"]
 
 [[promise]]
 name = "version-from-tag"
 says = "the workflow is the only thing that stamps `cli.Version`"
-source = "docs/adr/0003-release-pipeline.md:46"
+source = "docs/adr/0003-release-pipeline.md:35"
 check = ["test TestReleaseWorkflowBuildIsStaticallyLinked, TestVersionFlagUsesBuildStampedVariable"]
 
 [[promise]]
@@ -62,7 +62,7 @@ check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChil
 [[promise]]
 name = "formula-not-for-agents"
 says = "It never marks the formula `# audience: agent`"
-source = "docs/adr/0003-release-pipeline.md:39"
+source = "docs/adr/0003-release-pipeline.md:29"
 check = ["test TestReleaseDryRunRendersFormulaWithDesc"]
 
 [[promise]]
@@ -70,3 +70,21 @@ name = "invalid-utf8-hard-error"
 says = "Exit `1` with `md2json: <path>:<line>:<col>: invalid utf-8 byte at offset <N>` on stderr, never a silent U+FFFD"
 source = "docs/adr/0001-input-encoding-and-normalization.md:19"
 check = ["test TestInvalidUTF8StdinHardErrors"]
+
+[[promise]]
+name = "static-binary"
+says = "Every dependency is pure Go, so the internal linker gives a static binary"
+source = "docs/adr/0003-release-pipeline.md:13"
+check = ["test TestReleaseWorkflowBuildIsStaticallyLinked"]
+
+[[promise]]
+name = "sha256sums"
+says = "**`shasum -a 256`** writes `SHA256SUMS`"
+source = "docs/adr/0003-release-pipeline.md:19"
+check = ["test TestReleaseWorkflowPublishesSHA256SUMS"]
+
+[[promise]]
+name = "asset-names"
+says = "**Assets are named `md2json-<goos>-<goarch>[.exe]`**"
+source = "docs/adr/0003-release-pipeline.md:23"
+check = ["test TestReleaseWorkflowProducesUnambiguousAssetFilenames"]
