@@ -51,13 +51,13 @@ check = ["test TestReleaseWorkflowBuildIsStaticallyLinked, TestVersionFlagUsesBu
 name = "currency-rule-demote"
 says = "Currency rule fidelity — translate-layer demote-only post-pass."
 source = "docs/adr/0004-math-extension-library.md:25"
-check = ["test TestTranslateCurrencyPostPassDemotesPredicateFailingInlineMath, TestTranslateCurrencyPostPassDoesNotDemoteValidInlineMath"]
+check = ["test TestTranslateInlineDollarParagraphChildren"]
 
 [[promise]]
 name = "unclosed-display-math"
 says = "The `translate` predicate inspects source bytes after `MathBlock.Lines().Last().Stop`"
 source = "docs/adr/0004-math-extension-library.md:29"
-check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren, TestTranslateClosedDisplayMathStillEmitsMathNode"]
+check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren, TestTranslateClosedDisplayMathEmitsMathNode"]
 
 [[promise]]
 name = "formula-not-for-agents"
