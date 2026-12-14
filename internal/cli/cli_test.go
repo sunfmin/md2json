@@ -528,3 +528,13 @@ func TestKnownFlagsRecognizedAsNoop(t *testing.T) {
 		})
 	}
 }
+
+// Malformed YAML frontmatter renders at the YAML error's source line, the
+// column rounded up to 1, exit 1 (CONTEXT.md "Invalid frontmatter (policy)").
+func TestInvalidFrontmatterReportsSourceLine(t *testing.T) {
+	stdout, stderr, exit := run(t, []string{"md2json"}, "---\ntitle: \"unclosed\n---\n")
+	want := "md2json: -:3:1: invalid frontmatter: found unexpected end of stream\n"
+	if stderr != want || stdout != "" || exit != 1 {
+		t.Errorf("got stdout %q, stderr %q, exit %d; want stderr %q, exit 1", stdout, stderr, exit, want)
+	}
+}
