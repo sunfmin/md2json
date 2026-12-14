@@ -1911,3 +1911,18 @@ func TestTranslateFencedCodeBlockSplitsInfoIntoLangAndMeta(t *testing.T) {
 		t.Errorf("code.Meta: got %v, want *%q", code.Meta, `title="a b.js"`)
 	}
 }
+
+// displayMathClosed skips blank lines after the body before looking for the
+// closing fence (ADR-0004 Decision 5): a blockquote's `$$` body followed by
+// a blank line and then `$$` stays math, not demoted prose.
+func TestTranslateDisplayMathClosedPastBlankLine(t *testing.T) {
+	src := []byte("> $$\n> x\n\n$$\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	quote := Translate(r.Doc, src, Options{}).Children[0]
+	if got := quote.Children[0]; got.Type != "math" || got.Value != "x\n" {
+		t.Errorf("blockquote child: got %q %q, want math \"x\\n\"", got.Type, got.Value)
+	}
+}
