@@ -14,11 +14,8 @@
     ]
   },
   "docs/adr/0003-release-pipeline.md": {
-    "bytes": 8517,
-    "paragraph": 695,
-    "pointers": [
-      "factorium.toml"
-    ]
+    "bytes": 8516,
+    "paragraph": 695
   },
   "docs/adr/0004-math-extension-library.md": {
     "bytes": 12368,

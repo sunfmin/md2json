@@ -11,9 +11,10 @@
 # Smoke test (acceptance criterion #5): linux/amd64 and darwin/arm64 matrix
 # entries run the v1 ship-criterion fixture against their freshly-built
 # binary before the release publishes. Cross-compiled targets (linux/arm64,
-# windows/amd64, darwin/amd64) are not smoke-tested in CI — the GitHub-
-# hosted runner set does not include a native exec host for them at the
-# free tier; the cross-compile itself is the artifact check.
+# windows/amd64, darwin/amd64) are not smoke-tested in CI; the cross-compile
+# itself is the artifact check, and every build reads its binary's GOARCH
+# back. Both darwin entries run on macos-15 (arm64); darwin/amd64 is
+# cross-compiled there.
 #
 # Checksum job (acceptance criterion #4): downloads every uploaded binary
 # artifact, runs `shasum -a 256` to produce `SHA256SUMS`, and attaches the
@@ -54,12 +55,12 @@ jobs:
             smoke: false
           - goos: darwin
             goarch: amd64
-            runner: macos-14
+            runner: macos-15
             ext: ""
             smoke: false
           - goos: darwin
             goarch: arm64
-            runner: macos-14
+            runner: macos-15
             ext: ""
             smoke: true
           - goos: windows
@@ -73,10 +74,10 @@ jobs:
       GOARCH: ${{ matrix.goarch }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -96,6 +97,10 @@ jobs:
             .
           ls -la "${OUT}"
           file "${OUT}" || true
+          # darwin/amd64 is cross-compiled on an arm64 runner: read the
+          # binary's own GOARCH back so no artifact ships for the wrong arch.
+          go version -m "${OUT}" | grep -qx "[[:space:]]*build[[:space:]]*GOARCH=${GOARCH}" \
+            || { echo "${OUT} is not built for GOARCH=${GOARCH}:" >&2; go version -m "${OUT}" >&2; exit 1; }
           echo "ASSET_NAME=${OUT}" >> "$GITHUB_ENV"
 
       - name: Smoke test (v1 ship criterion)
@@ -118,7 +123,7 @@ jobs:
           diff <(printf '%s' "$GOT") <(printf '%s' "$WANT")
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: md2json-${{ matrix.goos }}-${{ matrix.goarch }}
           path: md2json-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}
@@ -130,7 +135,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -145,7 +150,7 @@ jobs:
           cat SHA256SUMS
 
       - name: Upload SHA256SUMS as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SHA256SUMS
           path: dist/SHA256SUMS
@@ -157,13 +162,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/md2json-*
@@ -181,10 +186,10 @@ jobs:
     if: ${{ github.repository == 'sunfmin/md2json' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download SHA256SUMS
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: SHA256SUMS
           path: dist

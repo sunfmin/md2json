@@ -32,7 +32,7 @@ Constraints from the existing module:
 
 6. **Asset filename format: `md2json-<goos>-<goarch>[.exe]`.** Names the platform/arch unambiguously and parses trivially from a download URL. The `.exe` suffix only appears on Windows (so a macOS user does not download `md2json-darwin-arm64.exe` by accident from a tab-completed URL).
 
-7. **GitHub-hosted runners.** `ubuntu-latest` for linux/* + windows cross-compile + checksums + release publish; `macos-14` for darwin/* (the only runner family with an Apple Silicon host that can actually exec a darwin/arm64 binary). No self-hosted runners in v1.
+7. **GitHub-hosted runners.** `ubuntu-latest` for linux/* + windows cross-compile + checksums + release publish; `macos-15` (arm64) for darwin/*: it execs the darwin/arm64 binary; darwin/amd64 is cross-compiled there, GOARCH checked. No self-hosted runners in v1.
 
 8. **The Homebrew formula is rendered by `packaging/release.sh`, the one place its text, desc among it, is written from.** The workflow's `bump-homebrew` job runs `packaging/release.sh formula <tag> SHA256SUMS` and pushes the result to `sunfmin/homebrew-tap`; `packaging/release.sh dry-run [<desc>]` renders it without a release.
 
@@ -42,7 +42,7 @@ Constraints from the existing module:
 
 ## Consequences
 
-- **Positive (no Apple toolchain required for darwin builds when cross-compiling on Linux).** `CGO_ENABLED=0` + internal linker means a Linux runner can produce a darwin binary without `osxcross` or a real macOS host. The current workflow uses `macos-14` for darwin so we *can* smoke-test natively, but if smoke is ever relaxed, the build itself is portable across all runner OSes.
+- **Positive (no Apple toolchain required for darwin builds when cross-compiling on Linux).** `CGO_ENABLED=0` + internal linker means a Linux runner can produce a darwin binary without `osxcross` or a real macOS host. The current workflow uses `macos-15` for darwin so we *can* smoke-test natively, but if smoke is ever relaxed, the build itself is portable across all runner OSes.
 - **Positive (single source of truth for the version string).** The `-V` output, the GitHub Release name, and the git tag all reference the same identifier (the tag) because the workflow is the only thing that stamps `cli.Version`. A `go install ./...@latest` user sees `dev` instead — acceptable, because the install path is meant for the head-of-trunk developer, not for the user who wants a stable tag.
 - **Negative (smoke matrix is asymmetric).** linux/arm64 and windows/amd64 are cross-compile-only; a real exec on those platforms only happens when a user downloads the asset. Mitigated by `go vet ./...` + `go test ./...` on linux/amd64 (which already exercises the same code paths) and by the fact that the binaries are pure-Go cross-compiles (no platform-specific build tag in the module, no syscalls that vary by OS — `os.Stdin/Stdout/Stderr` are the only OS-touching surface and Go's stdlib handles them portably).
 - **Negative (build is not bit-for-bit reproducible across distinct CI runs of the same tag).** Two CI runs on the same tag may produce binaries whose embedded build IDs differ. Acceptable for v1; if someone needs bit-for-bit reproducibility, they can re-build locally and compare against the SHA256SUMS manifest.
