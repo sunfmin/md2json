@@ -428,14 +428,8 @@ func writeJSONString(buf *bytes.Buffer, s string) {
 	var sb bytes.Buffer
 	enc := json.NewEncoder(&sb)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(s); err != nil {
-		// Encoding a Go string cannot realistically fail; defensively fall
-		// back to a manual quote.
-		buf.WriteByte('"')
-		buf.WriteString(s)
-		buf.WriteByte('"')
-		return
-	}
+	// Encoding a Go string into a bytes.Buffer cannot fail.
+	_ = enc.Encode(s)
 	// json.Encoder always appends a trailing newline; strip it.
 	out := sb.Bytes()
 	if len(out) > 0 && out[len(out)-1] == '\n' {
