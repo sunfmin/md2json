@@ -380,15 +380,22 @@ func TestInvalidUTF8StdinHardErrors(t *testing.T) {
 	}
 }
 
-// An unknown flag is a pre-input usage error: the stderr line uses the
-// literal program name `md2json` as the `<path>` token and the `:0:0:`
-// sentinel, exit 2 (usage error, distinct from 1 = document-scoped parse
-// error), and stdout stays empty so callers branching on `$?` don't see a
-// stray byte. Long and short forms alike.
+// An unknown flag, or a value-bound flag with no value after it, is a
+// pre-input usage error: the stderr line uses the literal program name
+// `md2json` as the `<path>` token and the `:0:0:` sentinel, exit 2 (usage
+// error, distinct from 1 = document-scoped parse error), and stdout stays
+// empty so callers branching on `$?` don't see a stray byte. Long and short
+// forms alike; the message names the flag and what is wrong with it.
 func TestUnknownFlagPreInputUsageError(t *testing.T) {
-	for _, flag := range []string{"--no-such-flag", "-z"} {
-		t.Run(flag, func(t *testing.T) {
-			stdout, stderr, exit := run(t, []string{"md2json", flag}, "")
+	cases := []struct{ flag, msg string }{
+		{"--no-such-flag", "unknown flag --no-such-flag"},
+		{"-z", "unknown flag -z"},
+		{"-o", "flag -o requires a value"},
+		{"--output", "flag --output requires a value"},
+	}
+	for _, c := range cases {
+		t.Run(c.flag, func(t *testing.T) {
+			stdout, stderr, exit := run(t, []string{"md2json", c.flag}, "")
 			if stdout != "" {
 				t.Errorf("stdout should be empty on usage error, got %q", stdout)
 			}
@@ -406,8 +413,8 @@ func TestUnknownFlagPreInputUsageError(t *testing.T) {
 			if m[2] != "0" || m[3] != "0" {
 				t.Errorf("pre-input usage error position: got %s:%s, want 0:0", m[2], m[3])
 			}
-			if !strings.Contains(m[4], flag) {
-				t.Errorf("stderr message should name the bad flag %q, got %q", flag, m[4])
+			if !strings.Contains(m[4], c.msg) {
+				t.Errorf("stderr message: got %q, want it to say %q", m[4], c.msg)
 			}
 		})
 	}
