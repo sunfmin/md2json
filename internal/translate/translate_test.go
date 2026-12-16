@@ -142,25 +142,61 @@ func TestTranslateEmphasisLevelTwoEmitsStrong(t *testing.T) {
 	}
 }
 
-// S05 Test: ordered list with explicit start `3.` yields `Start: *int(3)`.
-// Complements TestTranslateUnorderedListHasNilStart: pins the ordered side
-// of the pointer-nullable convention.
-func TestTranslateOrderedListStartThreeHasPointerStart(t *testing.T) {
-	src := []byte("3. a\n4. b\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
+// A list's `ordered` and `start` follow its marker: an unordered list carries
+// `start` nil (`start: null` on the wire), an ordered one `3.` a pointer to 3
+// (the pointer-nullable convention). Every non-task listItem's `checked` is
+// nil (`checked: null`, never elided).
+func TestTranslateListOrderedStartAndNilChecked(t *testing.T) {
+	three := 3
+	cases := []struct {
+		name, src string
+		ordered   bool
+		start     *int
+	}{
+		{"unordered", "- a\n- b\n", false, nil},
+		{"ordered-start-three", "3. a\n4. b\n", true, &three},
 	}
-	root := Translate(r.Doc, src, Options{})
-	list := root.Children[0]
-	if !list.Ordered {
-		t.Errorf("list.Ordered: got false, want true")
-	}
-	if list.Start == nil {
-		t.Fatalf("list.Start: got nil, want *3")
-	}
-	if *list.Start != 3 {
-		t.Errorf("*list.Start: got %d, want 3", *list.Start)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(c.src)
+			r, err := parse.Parse(src)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			root := Translate(r.Doc, src, Options{})
+			if len(root.Children) != 1 {
+				t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
+			}
+			list := root.Children[0]
+			if list.Type != "list" {
+				t.Fatalf("root.Children[0].Type: got %q, want %q", list.Type, "list")
+			}
+			if list.Ordered != c.ordered {
+				t.Errorf("list.Ordered: got %v, want %v", list.Ordered, c.ordered)
+			}
+			if c.start == nil && list.Start != nil {
+				t.Errorf("list.Start: got *%d, want nil (unordered lists carry start=nil on the Go side and `start: null` on the wire)", *list.Start)
+			}
+			if c.start != nil {
+				if list.Start == nil {
+					t.Fatalf("list.Start: got nil, want *%d", *c.start)
+				}
+				if *list.Start != *c.start {
+					t.Errorf("*list.Start: got %d, want %d", *list.Start, *c.start)
+				}
+			}
+			if len(list.Children) != 2 {
+				t.Fatalf("list.Children length: got %d, want 2", len(list.Children))
+			}
+			for i, li := range list.Children {
+				if li.Type != "listItem" {
+					t.Errorf("list.Children[%d].Type: got %q, want %q", i, li.Type, "listItem")
+				}
+				if li.Checked != nil {
+					t.Errorf("list.Children[%d].Checked: got %v, want nil (non-task listItem must carry nil; the emit module then serializes nil as `checked: null`, never elided)", i, *li.Checked)
+				}
+			}
+		})
 	}
 }
 
@@ -1397,43 +1433,6 @@ func TestTranslateDisplayMathClosedPastBlankLine(t *testing.T) {
 	}
 }
 
-// A non-task unordered list: `ordered: false`, `start` nil (`start: null` on
-// the wire), and every listItem's `checked` nil (`checked: null`, never
-// elided).
-func TestTranslateUnorderedListHasNilStartAndNilChecked(t *testing.T) {
-	src := []byte("- a\n- b\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
-	}
-	list := root.Children[0]
-	if list.Type != "list" {
-		t.Fatalf("root.Children[0].Type: got %q, want %q", list.Type, "list")
-	}
-	if list.Ordered != false {
-		t.Errorf("list.Ordered: got %v, want false", list.Ordered)
-	}
-	if list.Start != nil {
-		t.Errorf("list.Start: got *%d, want nil (unordered lists carry start=nil on the Go side and `start: null` on the wire)", *list.Start)
-	}
-	if len(list.Children) != 2 {
-		t.Fatalf("list.Children length: got %d, want 2 (- a, - b)", len(list.Children))
-	}
-	for i, li := range list.Children {
-		if li.Type != "listItem" {
-			t.Errorf("list.Children[%d].Type: got %q, want %q", i, li.Type, "listItem")
-		}
-		if li.Checked != nil {
-			t.Errorf("list.Children[%d].Checked: got %v, want nil (non-task listItem must carry nil; the emit module then serializes nil as `checked: null`, never elided)", i, *li.Checked)
-		}
-	}
-}
-
 // Indented code carries `lang` and `meta` nil (`null` on the wire) and the
 // dedented lines as `value`, each line's trailing newline kept (CONTEXT.md
 // "Text/Code value preservation"). A 4-space-indented `$$x$$` is indented
@@ -1607,5 +1606,32 @@ func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A multi-line HTML block whose end condition sits on its own line (`-->`
+// closing a `<!--` comment) carries that closure line in `value` and in its
+// position: goldmark keeps the closure apart from the block's Lines, so
+// translate must append it, or the block would lose its last line.
+func TestTranslateHTMLBlockKeepsClosureLine(t *testing.T) {
+	src := []byte("<!--\nhi\n-->\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	root := Translate(r.Doc, src, Options{})
+	if len(root.Children) != 1 {
+		t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
+	}
+	h := root.Children[0]
+	if h.Type != "html" {
+		t.Fatalf("Type: got %q, want %q", h.Type, "html")
+	}
+	if want := "<!--\nhi\n-->\n"; h.Value != want {
+		t.Errorf("Value: got %q, want %q (closure line `-->` included)", h.Value, want)
+	}
+	// The end sits past the closure line's newline, as for any html block.
+	if want := (Point{Line: 4, Column: 1, Offset: 12}); h.Position == nil || h.Position.End != want {
+		t.Errorf("Position.End: got %+v, want %+v (past the closure line)", h.Position, want)
 	}
 }

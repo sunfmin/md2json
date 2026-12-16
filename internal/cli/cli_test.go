@@ -116,27 +116,35 @@ func (e stubError) Error() string { return string(e) }
 // information available) renders as `md2json: <path>:0:0: <msg>` on stderr
 // and exits 1. We exercise the path through an io.Writer that fails: emit
 // returns an error, cli's `writeDocScopedError` branch fires, and the stderr
-// line uses the `:0:0:` sentinel with the stdin path token `-`.
+// line uses the `:0:0:` sentinel with the stdin path token `-`. Both emit
+// calls are driven: the envelope's and `--frontmatter-only`'s short-circuit.
 func TestDocumentScopedErrorUsesZeroPositionSentinel(t *testing.T) {
-	var errBuf bytes.Buffer
-	inBuf := strings.NewReader("")
-	exit := Run([]string{"md2json"}, inBuf, failingWriter{}, &errBuf)
-	if exit != 1 {
-		t.Errorf("exit code: got %d, want 1 (document-scoped error)", exit)
-	}
-	stderr := errBuf.String()
-	canonical := regexp.MustCompile(`^md2json: ([^:]+):(\d+):(\d+): (.+)\n$`)
-	m := canonical.FindStringSubmatch(stderr)
-	if m == nil {
-		t.Fatalf("stderr does not match canonical regex: %q", stderr)
-	}
-	// Stdin source → path token is `-` (CONTEXT.md "Error format").
-	if m[1] != "-" {
-		t.Errorf("stdin-source document-scoped error <path>: got %q, want %q", m[1], "-")
-	}
-	// Document-scoped, no position → `:0:0:` sentinel.
-	if m[2] != "0" || m[3] != "0" {
-		t.Errorf("document-scoped error position: got %s:%s, want 0:0", m[2], m[3])
+	for _, argv := range [][]string{
+		{"md2json"},
+		{"md2json", "--frontmatter-only"},
+	} {
+		t.Run(strings.Join(argv, " "), func(t *testing.T) {
+			var errBuf bytes.Buffer
+			inBuf := strings.NewReader("")
+			exit := Run(argv, inBuf, failingWriter{}, &errBuf)
+			if exit != 1 {
+				t.Errorf("exit code: got %d, want 1 (document-scoped error)", exit)
+			}
+			stderr := errBuf.String()
+			canonical := regexp.MustCompile(`^md2json: ([^:]+):(\d+):(\d+): (.+)\n$`)
+			m := canonical.FindStringSubmatch(stderr)
+			if m == nil {
+				t.Fatalf("stderr does not match canonical regex: %q", stderr)
+			}
+			// Stdin source → path token is `-` (CONTEXT.md "Error format").
+			if m[1] != "-" {
+				t.Errorf("stdin-source document-scoped error <path>: got %q, want %q", m[1], "-")
+			}
+			// Document-scoped, no position → `:0:0:` sentinel.
+			if m[2] != "0" || m[3] != "0" {
+				t.Errorf("document-scoped error position: got %s:%s, want 0:0", m[2], m[3])
+			}
+		})
 	}
 }
 
@@ -194,9 +202,8 @@ func TestHelpFlagPrintsUsageNamingEveryFlag(t *testing.T) {
 // S12 Test 3 (criterion #1): `-o out.json post.md` writes the JSON envelope
 // to `out.json` (creating/truncating as needed), nothing on stdout, exit 0.
 // Both the short `-o` and the long `--output` forms must work, and the
-// `--output=PATH` equals form must work too. (Existing TestKnownFlagsRecognizedAsNoop
-// covered "exit 0"; here we additionally pin the contract that the file
-// receives the envelope and stdout stays clean.)
+// `--output=PATH` equals form must work too: each exits 0, the file
+// receives the envelope and stdout stays clean.
 func TestOutputFlagWritesEnvelopeToFile(t *testing.T) {
 	tmp := t.TempDir()
 	cases := []struct {
@@ -262,13 +269,11 @@ func TestMissingFilePreInputUsageError(t *testing.T) {
 	}
 }
 
-// Test 5 (criterion #4): each known v1 flag is recognized as a no-op at this
-// stage and exits 0. Covered: --no-position, --pretty, --frontmatter-only, and
-// -o/--output (value-bound). The behavior of each is pinned by later slices;
-// S01 only needs to ensure passing any of them does not fail.
+// Test 5 (criterion #4): each known v1 flag is recognized and exits 0.
+// Covered: --no-position, --pretty, --frontmatter-only; -o/--output in its
+// three forms is TestOutputFlagWritesEnvelopeToFile's (exit 0 among its
+// assertions). The behavior of each is pinned by later slices.
 func TestKnownFlagsRecognizedAsNoop(t *testing.T) {
-	tmp := t.TempDir()
-	outPath := tmp + "/out.json"
 	cases := []struct {
 		name string
 		argv []string
@@ -276,9 +281,6 @@ func TestKnownFlagsRecognizedAsNoop(t *testing.T) {
 		{"no-position", []string{"md2json", "--no-position"}},
 		{"pretty", []string{"md2json", "--pretty"}},
 		{"frontmatter-only", []string{"md2json", "--frontmatter-only"}},
-		{"output-long-space", []string{"md2json", "--output", outPath}},
-		{"output-long-equals", []string{"md2json", "--output=" + outPath}},
-		{"output-short-space", []string{"md2json", "-o", outPath}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -372,15 +374,22 @@ func TestInvalidUTF8StdinHardErrors(t *testing.T) {
 	}
 }
 
-// An unknown flag is a pre-input usage error: the stderr line uses the
-// literal program name `md2json` as the `<path>` token and the `:0:0:`
-// sentinel, exit 2 (usage error, distinct from 1 = document-scoped parse
-// error), and stdout stays empty so callers branching on `$?` don't see a
-// stray byte. Long and short forms alike.
+// An unknown flag, or a value-bound flag with no value after it, is a
+// pre-input usage error: the stderr line uses the literal program name
+// `md2json` as the `<path>` token and the `:0:0:` sentinel, exit 2 (usage
+// error, distinct from 1 = document-scoped parse error), and stdout stays
+// empty so callers branching on `$?` don't see a stray byte. Long and short
+// forms alike; the message names the flag and what is wrong with it.
 func TestUnknownFlagPreInputUsageError(t *testing.T) {
-	for _, flag := range []string{"--no-such-flag", "-z"} {
-		t.Run(flag, func(t *testing.T) {
-			stdout, stderr, exit := run(t, []string{"md2json", flag}, "")
+	cases := []struct{ flag, msg string }{
+		{"--no-such-flag", "unknown flag --no-such-flag"},
+		{"-z", "unknown flag -z"},
+		{"-o", "flag -o requires a value"},
+		{"--output", "flag --output requires a value"},
+	}
+	for _, c := range cases {
+		t.Run(c.flag, func(t *testing.T) {
+			stdout, stderr, exit := run(t, []string{"md2json", c.flag}, "")
 			if stdout != "" {
 				t.Errorf("stdout should be empty on usage error, got %q", stdout)
 			}
@@ -398,8 +407,8 @@ func TestUnknownFlagPreInputUsageError(t *testing.T) {
 			if m[2] != "0" || m[3] != "0" {
 				t.Errorf("pre-input usage error position: got %s:%s, want 0:0", m[2], m[3])
 			}
-			if !strings.Contains(m[4], flag) {
-				t.Errorf("stderr message should name the bad flag %q, got %q", flag, m[4])
+			if !strings.Contains(m[4], c.msg) {
+				t.Errorf("stderr message: got %q, want it to say %q", m[4], c.msg)
 			}
 		})
 	}

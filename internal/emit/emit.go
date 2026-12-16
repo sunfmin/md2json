@@ -127,10 +127,6 @@ func writeJSONValue(buf *bytes.Buffer, v any) error {
 // leaf (no children key); everything else translate emits at S04 is a
 // container (root, paragraph, heading, emphasis, strong).
 func writeNode(buf *bytes.Buffer, n *translate.Node, opts Options) {
-	if n == nil {
-		buf.WriteString("null")
-		return
-	}
 	buf.WriteByte('{')
 	buf.WriteString(`"type":`)
 	writeJSONString(buf, n.Type)

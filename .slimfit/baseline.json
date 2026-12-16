@@ -1,13 +1,13 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2160,
+      "prod_lines": 2156,
       "test_lines": 3139,
-      "tests": 81,
+      "tests": 79,
       "failures": 0,
-      "test_seconds": 8.49,
-      "covered_lines": 1017,
-      "uncovered_lines": 83
+      "test_seconds": 7.498,
+      "covered_lines": 1028,
+      "uncovered_lines": 68
     }
   },
   "loosened": [],
@@ -22,12 +22,6 @@
       "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateEmphasisLevelTwoEmitsStrong",
       "hash": "a88f8dd4f17ddafc",
-      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
-    },
-    {
-      "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateOrderedListStartThreeHasPointerStart",
-      "hash": "1e40a72eb3b8d36a",
       "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
     },
     {
@@ -152,12 +146,6 @@
     },
     {
       "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/cli::TestKnownFlagsRecognizedAsNoop",
-      "hash": "e4dadfa9cfb3b5ca",
-      "reason": "the only cli test that --pretty is a recognized flag; the error test it overlaps asserts a failing writer's stderr"
-    },
-    {
-      "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/parse::TestParseClosedFenceMapFrontmatter",
       "hash": "2b35ad65f60043e2",
       "reason": "asserts a map frontmatter and body children; its other test is the lossiness property test, asserting only node types"
@@ -191,12 +179,36 @@
       "seconds": 0.976,
       "suite_seconds": 9.307,
       "reason": "its time is a run of the real built binary per fixture (83), the wire contract on the shipped binary's stdout, stderr and exit code; an in-process cli.Run would skip main's wiring and the process exit"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateClosedDisplayMathEmitsMathNode",
+      "hash": "50abd4c4c4a8064d",
+      "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 only checks the node type is in the node set; this test's value, meta=nil and leaf assertions on closed display math have no counterpart there"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateIndentedCodeBlockHasNilLangAndMeta",
+      "hash": "71e04bc9279ac475",
+      "reason": "TestTranslateEveryEmittedNodeHasNonPlaceholderPosition only checks positions; this test's lang/meta=nil and dedented value assertions have no counterpart there"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseClosedFenceScalarFrontmatter",
+      "hash": "108ef029bddf8c95",
+      "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 checks node types only; scalar frontmatter passthrough (string, number, null, closing fence at EOF) is asserted nowhere else"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/read::TestInvalidUTF8ReturnsTypedReadError",
+      "hash": "d12952ade45d92eb",
+      "reason": "TestInvalidUTF8StdinHardErrors goes through cli on stdin only: Read's nil slice on error, its Path passthrough of a real file path and its Offset field are not observable there"
     }
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 83,
-      "test_seconds": 9.032
+      "uncovered_lines": 68,
+      "test_seconds": 7.498
     }
   }
 }

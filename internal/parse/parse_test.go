@@ -34,40 +34,6 @@ func TestParseClosedFenceMapFrontmatter(t *testing.T) {
 	}
 }
 
-// TestParseMalformedYAMLClosedFenceReturnsTypedError pins criterion #3:
-// malformed YAML between closed fences MUST return a typed
-// *InvalidFrontmatterError carrying source-relative line/col, not a bare
-// string error and not the goldmark/yaml `:0:0:` doc-scoped sentinel.
-func TestParseMalformedYAMLClosedFenceReturnsTypedError(t *testing.T) {
-	src := []byte("---\ntitle: \"unclosed\n---\n")
-	_, err := Parse(src)
-	if err == nil {
-		t.Fatal("Parse: got nil error, want *InvalidFrontmatterError")
-	}
-	var ife *InvalidFrontmatterError
-	if !errors.As(err, &ife) {
-		t.Fatalf("Parse error type: got %T (%v), want *InvalidFrontmatterError", err, err)
-	}
-	// The unbalanced double-quote starts on YAML-region line 1 (source
-	// line 2) and yaml.v3 reports the EOF-during-scalar on YAML-region
-	// line 2 (source line 3). The pre-scan declares YAML region starting
-	// at source line 2, so source line 3 is yaml-region line 2 = 2+2-1=3.
-	if ife.Line != 3 {
-		t.Errorf("Line: got %d, want 3", ife.Line)
-	}
-	if ife.Col != 1 {
-		t.Errorf("Col: got %d, want 1 (yaml.v3 carries no column; fall back to 1)", ife.Col)
-	}
-	if ife.Msg == "" {
-		t.Errorf("Msg should be non-empty")
-	}
-	// Msg should NOT carry the `yaml: line N: ` prefix; that information is
-	// concentrated into ife.Line.
-	if want := "found unexpected end of stream"; ife.Msg != want {
-		t.Errorf("Msg: got %q, want %q", ife.Msg, want)
-	}
-}
-
 // TestParseDuplicateKeyYAMLTypeErrorFlattens pins that the yaml.v3
 // TypeError flavor (duplicate-key, type-mismatch, etc.) is flattened into
 // a single-line `cleanMsg` so the canonical stderr regex (one line per
@@ -111,20 +77,6 @@ func contains(s, substr string) bool {
 		}
 	}
 	return false
-}
-
-// TestParseNoFrontmatterDoc pins the no-fence-at-all path: a document that
-// does not open with `---` parses with Frontmatter == nil and the body
-// untouched.
-func TestParseNoFrontmatterDoc(t *testing.T) {
-	src := []byte("# Hello\nworld\n")
-	r, err := Parse(src)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if r.Frontmatter != nil {
-		t.Errorf("Frontmatter: got %v, want nil", r.Frontmatter)
-	}
 }
 
 // TestParseRegistersMathExtension is the S01 tracer bullet: the math
@@ -307,6 +259,8 @@ func TestParseClosedFenceScalarFrontmatter(t *testing.T) {
 		{"string", "---\n\"hello\"\n---\n", "hello"},
 		{"number", "---\n42\n---\n", 42},
 		{"null", "---\nnull\n---\n", nil},
+		// The closing fence is the source's last line, with no newline.
+		{"fence at EOF", "---\n42\n---", 42},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
