@@ -202,9 +202,8 @@ func TestHelpFlagPrintsUsageNamingEveryFlag(t *testing.T) {
 // S12 Test 3 (criterion #1): `-o out.json post.md` writes the JSON envelope
 // to `out.json` (creating/truncating as needed), nothing on stdout, exit 0.
 // Both the short `-o` and the long `--output` forms must work, and the
-// `--output=PATH` equals form must work too. (Existing TestKnownFlagsRecognizedAsNoop
-// covered "exit 0"; here we additionally pin the contract that the file
-// receives the envelope and stdout stays clean.)
+// `--output=PATH` equals form must work too: each exits 0, the file
+// receives the envelope and stdout stays clean.
 func TestOutputFlagWritesEnvelopeToFile(t *testing.T) {
 	tmp := t.TempDir()
 	cases := []struct {
@@ -270,13 +269,11 @@ func TestMissingFilePreInputUsageError(t *testing.T) {
 	}
 }
 
-// Test 5 (criterion #4): each known v1 flag is recognized as a no-op at this
-// stage and exits 0. Covered: --no-position, --pretty, --frontmatter-only, and
-// -o/--output (value-bound). The behavior of each is pinned by later slices;
-// S01 only needs to ensure passing any of them does not fail.
+// Test 5 (criterion #4): each known v1 flag is recognized and exits 0.
+// Covered: --no-position, --pretty, --frontmatter-only; -o/--output in its
+// three forms is TestOutputFlagWritesEnvelopeToFile's (exit 0 among its
+// assertions). The behavior of each is pinned by later slices.
 func TestKnownFlagsRecognizedAsNoop(t *testing.T) {
-	tmp := t.TempDir()
-	outPath := tmp + "/out.json"
 	cases := []struct {
 		name string
 		argv []string
@@ -284,9 +281,6 @@ func TestKnownFlagsRecognizedAsNoop(t *testing.T) {
 		{"no-position", []string{"md2json", "--no-position"}},
 		{"pretty", []string{"md2json", "--pretty"}},
 		{"frontmatter-only", []string{"md2json", "--frontmatter-only"}},
-		{"output-long-space", []string{"md2json", "--output", outPath}},
-		{"output-long-equals", []string{"md2json", "--output=" + outPath}},
-		{"output-short-space", []string{"md2json", "-o", outPath}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
