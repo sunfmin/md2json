@@ -191,6 +191,30 @@
       "seconds": 0.976,
       "suite_seconds": 9.307,
       "reason": "its time is a run of the real built binary per fixture (83), the wire contract on the shipped binary's stdout, stderr and exit code; an in-process cli.Run would skip main's wiring and the process exit"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateClosedDisplayMathEmitsMathNode",
+      "hash": "50abd4c4c4a8064d",
+      "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 only checks the node type is in the node set; this test's value, meta=nil and leaf assertions on closed display math have no counterpart there"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateIndentedCodeBlockHasNilLangAndMeta",
+      "hash": "71e04bc9279ac475",
+      "reason": "TestTranslateEveryEmittedNodeHasNonPlaceholderPosition only checks positions; this test's lang/meta=nil and dedented value assertions have no counterpart there"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseClosedFenceScalarFrontmatter",
+      "hash": "108ef029bddf8c95",
+      "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 checks node types only; scalar frontmatter passthrough (string, number, null, closing fence at EOF) is asserted nowhere else"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/read::TestInvalidUTF8ReturnsTypedReadError",
+      "hash": "d12952ade45d92eb",
+      "reason": "TestInvalidUTF8StdinHardErrors goes through cli on stdin only: Read's nil slice on error, its Path passthrough of a real file path and its Offset field are not observable there"
     }
   ],
   "measured": {
