@@ -2,10 +2,10 @@
   "suites": {
     "go": {
       "prod_lines": 2156,
-      "test_lines": 3177,
-      "tests": 81,
+      "test_lines": 3144,
+      "tests": 79,
       "failures": 0,
-      "test_seconds": 8.49,
+      "test_seconds": 8.322,
       "covered_lines": 1028,
       "uncovered_lines": 68
     }
@@ -214,7 +214,7 @@
   "measured": {
     "go": {
       "uncovered_lines": 68,
-      "test_seconds": 8.622
+      "test_seconds": 8.322
     }
   }
 }
