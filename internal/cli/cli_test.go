@@ -116,27 +116,35 @@ func (e stubError) Error() string { return string(e) }
 // information available) renders as `md2json: <path>:0:0: <msg>` on stderr
 // and exits 1. We exercise the path through an io.Writer that fails: emit
 // returns an error, cli's `writeDocScopedError` branch fires, and the stderr
-// line uses the `:0:0:` sentinel with the stdin path token `-`.
+// line uses the `:0:0:` sentinel with the stdin path token `-`. Both emit
+// calls are driven: the envelope's and `--frontmatter-only`'s short-circuit.
 func TestDocumentScopedErrorUsesZeroPositionSentinel(t *testing.T) {
-	var errBuf bytes.Buffer
-	inBuf := strings.NewReader("")
-	exit := Run([]string{"md2json"}, inBuf, failingWriter{}, &errBuf)
-	if exit != 1 {
-		t.Errorf("exit code: got %d, want 1 (document-scoped error)", exit)
-	}
-	stderr := errBuf.String()
-	canonical := regexp.MustCompile(`^md2json: ([^:]+):(\d+):(\d+): (.+)\n$`)
-	m := canonical.FindStringSubmatch(stderr)
-	if m == nil {
-		t.Fatalf("stderr does not match canonical regex: %q", stderr)
-	}
-	// Stdin source → path token is `-` (CONTEXT.md "Error format").
-	if m[1] != "-" {
-		t.Errorf("stdin-source document-scoped error <path>: got %q, want %q", m[1], "-")
-	}
-	// Document-scoped, no position → `:0:0:` sentinel.
-	if m[2] != "0" || m[3] != "0" {
-		t.Errorf("document-scoped error position: got %s:%s, want 0:0", m[2], m[3])
+	for _, argv := range [][]string{
+		{"md2json"},
+		{"md2json", "--frontmatter-only"},
+	} {
+		t.Run(strings.Join(argv, " "), func(t *testing.T) {
+			var errBuf bytes.Buffer
+			inBuf := strings.NewReader("")
+			exit := Run(argv, inBuf, failingWriter{}, &errBuf)
+			if exit != 1 {
+				t.Errorf("exit code: got %d, want 1 (document-scoped error)", exit)
+			}
+			stderr := errBuf.String()
+			canonical := regexp.MustCompile(`^md2json: ([^:]+):(\d+):(\d+): (.+)\n$`)
+			m := canonical.FindStringSubmatch(stderr)
+			if m == nil {
+				t.Fatalf("stderr does not match canonical regex: %q", stderr)
+			}
+			// Stdin source → path token is `-` (CONTEXT.md "Error format").
+			if m[1] != "-" {
+				t.Errorf("stdin-source document-scoped error <path>: got %q, want %q", m[1], "-")
+			}
+			// Document-scoped, no position → `:0:0:` sentinel.
+			if m[2] != "0" || m[3] != "0" {
+				t.Errorf("document-scoped error position: got %s:%s, want 0:0", m[2], m[3])
+			}
+		})
 	}
 }
 
