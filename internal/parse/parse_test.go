@@ -307,6 +307,8 @@ func TestParseClosedFenceScalarFrontmatter(t *testing.T) {
 		{"string", "---\n\"hello\"\n---\n", "hello"},
 		{"number", "---\n42\n---\n", 42},
 		{"null", "---\nnull\n---\n", nil},
+		// The closing fence is the source's last line, with no newline.
+		{"fence at EOF", "---\n42\n---", 42},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
