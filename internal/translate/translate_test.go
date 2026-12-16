@@ -1609,3 +1609,30 @@ func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
 		})
 	}
 }
+
+// A multi-line HTML block whose end condition sits on its own line (`-->`
+// closing a `<!--` comment) carries that closure line in `value` and in its
+// position: goldmark keeps the closure apart from the block's Lines, so
+// translate must append it, or the block would lose its last line.
+func TestTranslateHTMLBlockKeepsClosureLine(t *testing.T) {
+	src := []byte("<!--\nhi\n-->\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	root := Translate(r.Doc, src, Options{})
+	if len(root.Children) != 1 {
+		t.Fatalf("root.Children length: got %d, want 1", len(root.Children))
+	}
+	h := root.Children[0]
+	if h.Type != "html" {
+		t.Fatalf("Type: got %q, want %q", h.Type, "html")
+	}
+	if want := "<!--\nhi\n-->\n"; h.Value != want {
+		t.Errorf("Value: got %q, want %q (closure line `-->` included)", h.Value, want)
+	}
+	// The end sits past the closure line's newline, as for any html block.
+	if want := (Point{Line: 4, Column: 1, Offset: 12}); h.Position == nil || h.Position.End != want {
+		t.Errorf("Position.End: got %+v, want %+v (past the closure line)", h.Position, want)
+	}
+}
