@@ -1,13 +1,13 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2160,
-      "test_lines": 3139,
+      "prod_lines": 2156,
+      "test_lines": 3177,
       "tests": 81,
       "failures": 0,
       "test_seconds": 8.49,
-      "covered_lines": 1017,
-      "uncovered_lines": 83
+      "covered_lines": 1028,
+      "uncovered_lines": 68
     }
   },
   "loosened": [],
@@ -22,12 +22,6 @@
       "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateEmphasisLevelTwoEmitsStrong",
       "hash": "a88f8dd4f17ddafc",
-      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
-    },
-    {
-      "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateOrderedListStartThreeHasPointerStart",
-      "hash": "1e40a72eb3b8d36a",
       "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
     },
     {
@@ -219,8 +213,8 @@
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 83,
-      "test_seconds": 9.032
+      "uncovered_lines": 68,
+      "test_seconds": 8.622
     }
   }
 }
