@@ -241,6 +241,20 @@ func TestOutputFlagWritesEnvelopeToFile(t *testing.T) {
 	}
 }
 
+func TestOutputDirectoryPreInputUsageError(t *testing.T) {
+	dir := t.TempDir()
+	const input = "unread"
+	in := strings.NewReader(input)
+	var out, stderr bytes.Buffer
+	exit := Run([]string{"md2json", "-o", dir}, in, &out, &stderr)
+	if exit != 2 || out.Len() != 0 || in.Len() != len(input) {
+		t.Errorf("want exit 2, empty stdout and untouched input, got exit %d, stdout %q, %d unread bytes", exit, out.String(), in.Len())
+	}
+	if msg := stderr.String(); !regexp.MustCompile(`^md2json: md2json:0:0: .+\n$`).MatchString(msg) || !strings.Contains(msg, dir) {
+		t.Errorf("want pre-input error naming %q, got %q", dir, msg)
+	}
+}
+
 // S12 Test 2 (criterion #5 + criterion #9 pre-input half): a missing /
 // unreadable FILE (error raised before any bytes are read) is a pre-input
 // usage error: `<path>` is the literal `md2json`, position is `:0:0:`, exit
