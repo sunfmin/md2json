@@ -197,6 +197,12 @@
       "test": "github.com/sunfmin/md2json/internal/cli::TestOutputFlagWritesEnvelopeToFile",
       "hash": "e28746f7761c19ab",
       "reason": "The four output flag forms must replace a seeded file and leave stdout empty. TestEmptyInputNoPositionEmitsEnvelope requires the same bytes on stdout with no output file, so the sinks conflict."
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateListOrderedStartAndNilChecked",
+      "hash": "b9920cfbdc359077",
+      "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 checks JSON type membership across a corpus whose ordered list starts at 1. The Go tree test requires one list, ordered and start values (3 or nil), and two listItems with nil Checked. The JSON walk cannot check those Go pointers."
     }
   ],
   "measured": {
