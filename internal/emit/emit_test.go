@@ -27,6 +27,7 @@ package emit_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/sunfmin/md2json/internal/emit"
@@ -71,6 +72,24 @@ func emitOnce(t *testing.T, src []byte, opts emit.Options) []byte {
 		t.Fatalf("emit: %v", err)
 	}
 	return buf.Bytes()
+}
+
+func TestEmitNonFiniteFrontmatter(t *testing.T) {
+	// YAML accepts infinity, which JSON cannot represent.
+	src := []byte("---\nvalue: .inf\n---\n")
+	pr, err := parse.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	err = emit.Emit(&buf, pr.Frontmatter, nil, emit.Options{FrontmatterOnly: true})
+	var unsupported *json.UnsupportedValueError
+	if !errors.As(err, &unsupported) || unsupported.Str != "+Inf" {
+		t.Errorf("got %v, want a JSON encoding error for +Inf", err)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("unexpected partial output: %q", buf.String())
+	}
 }
 
 // TestPrettyAndCompactAreByteStableUpToWhitespace pins S10a acceptance
