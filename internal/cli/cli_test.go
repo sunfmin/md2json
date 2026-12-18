@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 // run is a small test helper that wraps cli.Run with byte buffers for the
@@ -94,6 +95,17 @@ func TestPositionedErrorRoundsUnknownColumnUpToOne(t *testing.T) {
 				t.Errorf("got  %q\nwant %q", buf.String(), c.want)
 			}
 		})
+	}
+}
+
+func TestStdinReadFailureIsDocumentScoped(t *testing.T) {
+	var out, stderr bytes.Buffer
+	exit := Run([]string{"md2json"}, iotest.ErrReader(errIO), &out, &stderr)
+	if exit != 1 || out.Len() != 0 {
+		t.Errorf("got exit %d, stdout %q, want exit 1 and empty stdout", exit, out.String())
+	}
+	if want := "md2json: -:0:0: " + errIO.Error() + "\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
 	}
 }
 
