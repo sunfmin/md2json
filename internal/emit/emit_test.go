@@ -81,14 +81,25 @@ func TestEmitNonFiniteFrontmatter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var buf bytes.Buffer
-	err = emit.Emit(&buf, pr.Frontmatter, nil, emit.Options{FrontmatterOnly: true})
-	var unsupported *json.UnsupportedValueError
-	if !errors.As(err, &unsupported) || unsupported.Str != "+Inf" {
-		t.Errorf("got %v, want a JSON encoding error for +Inf", err)
-	}
-	if buf.Len() != 0 {
-		t.Errorf("unexpected partial output: %q", buf.String())
+	for _, tc := range []struct {
+		name string
+		root *translate.Node
+		opts emit.Options
+	}{
+		{"frontmatter-only", nil, emit.Options{FrontmatterOnly: true}},
+		{"envelope", translate.Translate(pr.Doc, src, translate.Options{}), emit.Options{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			err := emit.Emit(&buf, pr.Frontmatter, tc.root, tc.opts)
+			var unsupported *json.UnsupportedValueError
+			if !errors.As(err, &unsupported) || unsupported.Str != "+Inf" {
+				t.Errorf("got %v, want a JSON encoding error for +Inf", err)
+			}
+			if buf.Len() != 0 {
+				t.Errorf("unexpected partial output: %q", buf.String())
+			}
+		})
 	}
 }
 
