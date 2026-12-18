@@ -201,9 +201,7 @@ func TestHelpFlagPrintsUsageNamingEveryFlag(t *testing.T) {
 
 // S12 Test 3 (criterion #1): `-o out.json post.md` writes the JSON envelope
 // to `out.json` (creating/truncating as needed), nothing on stdout, exit 0.
-// Both the short `-o` and the long `--output` forms must work, and the
-// `--output=PATH` equals form must work too: each exits 0, the file
-// receives the envelope and stdout stays clean.
+// Both -o and --output accept a separate path or an equals sign.
 func TestOutputFlagWritesEnvelopeToFile(t *testing.T) {
 	tmp := t.TempDir()
 	cases := []struct {
@@ -212,6 +210,7 @@ func TestOutputFlagWritesEnvelopeToFile(t *testing.T) {
 	}{
 		{"short", func(p string) []string { return []string{"md2json", "--no-position", "-o", p} }},
 		{"long", func(p string) []string { return []string{"md2json", "--no-position", "--output", p} }},
+		{"short-equals", func(p string) []string { return []string{"md2json", "-o=" + p, "--no-position"} }},
 		{"long-equals", func(p string) []string { return []string{"md2json", "--no-position", "--output=" + p} }},
 	}
 	for _, c := range cases {
@@ -271,7 +270,7 @@ func TestMissingFilePreInputUsageError(t *testing.T) {
 
 // Test 5 (criterion #4): each known v1 flag is recognized and exits 0.
 // Covered: --no-position, --pretty, --frontmatter-only; -o/--output in its
-// three forms is TestOutputFlagWritesEnvelopeToFile's (exit 0 among its
+// four forms is TestOutputFlagWritesEnvelopeToFile's (exit 0 among its
 // assertions). The behavior of each is pinned by later slices.
 func TestKnownFlagsRecognizedAsNoop(t *testing.T) {
 	cases := []struct {
