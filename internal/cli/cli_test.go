@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"regexp"
 	"strings"
@@ -30,41 +31,34 @@ const wantEnvelopeNoPosition = `{"frontmatter":null,"ast":{"type":"root","childr
 // `md2json < empty.md`: same envelope but with a zero-width `position` on root.
 const wantEnvelopeDefault = `{"frontmatter":null,"ast":{"type":"root","children":[],"position":{"start":{"line":1,"column":1,"offset":0},"end":{"line":1,"column":1,"offset":0}}}}`
 
-// S03 Test 1 (tracer bullet, criterion #2): empty stdin in DEFAULT mode (no
-// flags) produces the envelope WITH a zero-width `position` on `root`. This is
-// the v1 ship criterion's second half and is what drives the real pipeline
-// (parse → translate → emit) into existence: S01's hard-coded envelope had no
-// `position`, so this test is RED until translate/emit produce real position
-// info on the root node.
-func TestEmptyStdinDefaultEmitsEnvelopeWithPosition(t *testing.T) {
-	stdout, stderr, exit := run(t, []string{"md2json"}, "")
-	if stdout != wantEnvelopeDefault {
-		t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, wantEnvelopeDefault)
+// Empty stdin has a zero-width root position in both envelope formats.
+// With --frontmatter-only the entire output is the literal null.
+func TestEmptyStdinOutput(t *testing.T) {
+	var pretty bytes.Buffer
+	if err := json.Indent(&pretty, []byte(wantEnvelopeDefault), "", "  "); err != nil {
+		t.Fatal(err)
 	}
-	if stderr != "" {
-		t.Errorf("stderr should be empty, got %q", stderr)
-	}
-	if exit != 0 {
-		t.Errorf("exit code: got %d, want 0", exit)
-	}
-}
-
-// S03 Test 2 (criterion #3): --frontmatter-only on an empty document emits
-// just the JSON literal `null` (no envelope, no trailing newline), exit 0.
-// The flag short-circuits BEFORE translate per the PRD pipeline rule. This
-// pins the scalar-passthrough rule for the null case; later slices add the
-// non-null scalar cases (string/number/bool) under S09.
-func TestFrontmatterOnlyEmptyDocEmitsNull(t *testing.T) {
-	stdout, stderr, exit := run(t, []string{"md2json", "--frontmatter-only"}, "")
-	wantStdout := "null"
-	if stdout != wantStdout {
-		t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, wantStdout)
-	}
-	if stderr != "" {
-		t.Errorf("stderr should be empty, got %q", stderr)
-	}
-	if exit != 0 {
-		t.Errorf("exit code: got %d, want 0", exit)
+	for _, c := range []struct {
+		name string
+		argv []string
+		want string
+	}{
+		{"default", []string{"md2json"}, wantEnvelopeDefault},
+		{"pretty", []string{"md2json", "--pretty"}, pretty.String()},
+		{"frontmatter-only", []string{"md2json", "--frontmatter-only"}, "null"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			stdout, stderr, exit := run(t, c.argv, "")
+			if stdout != c.want {
+				t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, c.want)
+			}
+			if stderr != "" {
+				t.Errorf("stderr should be empty, got %q", stderr)
+			}
+			if exit != 0 {
+				t.Errorf("exit code: got %d, want 0", exit)
+			}
+		})
 	}
 }
 
@@ -291,29 +285,6 @@ func TestMissingFilePreInputUsageError(t *testing.T) {
 	}
 	if m[2] != "0" || m[3] != "0" {
 		t.Errorf("pre-input usage error position: got %s:%s, want 0:0", m[2], m[3])
-	}
-}
-
-// Test 5 (criterion #4): each known v1 flag is recognized and exits 0.
-// Covered: --no-position, --pretty, --frontmatter-only; -o/--output in its
-// four forms is TestOutputFlagWritesEnvelopeToFile's (exit 0 among its
-// assertions). The behavior of each is pinned by later slices.
-func TestKnownFlagsRecognizedAsNoop(t *testing.T) {
-	cases := []struct {
-		name string
-		argv []string
-	}{
-		{"no-position", []string{"md2json", "--no-position"}},
-		{"pretty", []string{"md2json", "--pretty"}},
-		{"frontmatter-only", []string{"md2json", "--frontmatter-only"}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			_, stderr, exit := run(t, c.argv, "")
-			if exit != 0 {
-				t.Errorf("exit code: got %d, want 0; stderr=%q", exit, stderr)
-			}
-		})
 	}
 }
 
