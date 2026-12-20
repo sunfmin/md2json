@@ -230,7 +230,7 @@ func TestParseUnclosedAndClosedDisplayMathHaveIdenticalLinesLastStop(t *testing.
 // parses as a thematic break among the body's children, whether or not the
 // lines after it would parse as YAML.
 func TestParseUnclosedFenceTreatsAllAsBody(t *testing.T) {
-	for _, src := range []string{"---\ntitle: x\n", "---\ntitle x y\n"} {
+	for _, src := range []string{"---\ntitle: x\n", "---\ntitle x y\n", "---"} {
 		t.Run(src, func(t *testing.T) {
 			r, err := Parse([]byte(src))
 			if err != nil {
