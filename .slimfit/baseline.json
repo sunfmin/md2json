@@ -203,6 +203,12 @@
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateListOrderedStartAndNilChecked",
       "hash": "b9920cfbdc359077",
       "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 checks JSON type membership across a corpus whose ordered list starts at 1. The Go tree test requires one list, ordered and start values (3 or nil), and two listItems with nil Checked. The JSON walk cannot check those Go pointers."
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/cli::TestEmptyStdinOutput",
+      "hash": "42d900a7feb435a8",
+      "reason": "Setups conflict: this runs Run with a buffer stdout and checks exact stdout bytes, empty stderr and exit 0 for three flag sets; the other runs a failing writer and checks exit 1 and a :0:0: stderr line. Folding them changes the writer one of them checks"
     }
   ],
   "kept_spans": [
