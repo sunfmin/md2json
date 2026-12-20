@@ -42,10 +42,10 @@ func TestInvalidUTF8ReturnsTypedReadError(t *testing.T) {
 	cases := []struct {
 		name, in, path    string
 		line, col, offset int
-		msg               string
+		msg, text         string
 	}{
-		{"leading", "\xFF", "-", 1, 1, 0, "invalid utf-8 byte at offset 0"},
-		{"mid-document", "hi\nworld\xC3\x28", "/path/to/file.md", 2, 6, 8, "invalid utf-8 byte at offset 8"},
+		{"leading", "\xFF", "-", 1, 1, 0, "invalid utf-8 byte at offset 0", "-:1:1: invalid utf-8 byte at offset 0"},
+		{"mid-document", "hi\nworld\xC3\x28", "/path/to/file.md", 2, 6, 8, "invalid utf-8 byte at offset 8", "/path/to/file.md:2:6: invalid utf-8 byte at offset 8"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -65,6 +65,9 @@ func TestInvalidUTF8ReturnsTypedReadError(t *testing.T) {
 			}
 			if re.Msg != c.msg {
 				t.Errorf("Msg: got %q, want %q", re.Msg, c.msg)
+			}
+			if err.Error() != c.text {
+				t.Errorf("Error(): got %q, want %q", err.Error(), c.text)
 			}
 		})
 	}

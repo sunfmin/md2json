@@ -1576,6 +1576,7 @@ func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
 		{"valid-math-survives", "Use $x$ and $y$.", []string{"text", "inlineMath", "text", "inlineMath", "text"}, []string{"Use ", "x", " and ", "y", "."}},
 		{"currency-demoted-and-coalesced", "It costs $5 and they had $10", []string{"text"}, []string{"It costs $5 and they had $10"}},
 		{"greedy-match-converges", "$5 and $x$", []string{"inlineMath"}, []string{"5 and $x"}},
+		{"closer-before-digit-demoted", "$x$5", []string{"text"}, []string{"$x$5"}},
 		{"unclosed-is-text", "prose $x = 5 still prose", []string{"text"}, []string{"prose $x = 5 still prose"}},
 		{"mismatched-braces-ride-through", "$\\frac{a}{b$", []string{"inlineMath"}, []string{"\\frac{a}{b"}},
 	}
