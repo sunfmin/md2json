@@ -103,57 +103,48 @@ func TestEmitNonFiniteFrontmatter(t *testing.T) {
 	}
 }
 
-// TestPrettyAndCompactAreByteStableUpToWhitespace pins S10a acceptance
-// criterion #3: stripping every space / newline / tab from `--pretty`
-// output yields exactly the compact output. This is the "one walker
-// emits the same byte stream, pretty is just whitespace re-format"
-// contract. The property is true by construction in the current
-// implementation (pretty mode is `json.Indent` post-processing over
-// the compact byte stream), but the test pins it so a future refactor
-// that introduced a separate pretty walker would have to keep the two
-// walkers byte-stable.
+// TestPrettyAndCompactBothModes pins S10a acceptance criteria #3 and #4
+// over one compact and one pretty emit of the representative corpus.
 //
-// Whitespace-stripping is the right comparison op for this property
-// because `json.Indent`'s only contract is "preserve every JSON token
-// in order, insert/remove whitespace between them" — so stripping
-// whitespace from valid pretty JSON MUST yield the original compact
-// JSON.
-func TestPrettyAndCompactAreByteStableUpToWhitespace(t *testing.T) {
-	src := []byte(representativeCorpus)
-
-	compact := emitOnce(t, src, emit.Options{NoPosition: true})
-	pretty := emitOnce(t, src, emit.Options{NoPosition: true, Pretty: true})
-
-	prettyStripped := stripJSONWhitespace(pretty)
-	if !bytes.Equal(compact, prettyStripped) {
-		t.Errorf("compact and whitespace-stripped pretty differ\n  compact:         %q\n  pretty-stripped: %q", compact, prettyStripped)
-	}
-
-	// Sanity: pretty MUST actually have inserted whitespace (otherwise the
-	// property is trivially true and tells us nothing). Pretty output for a
-	// non-trivial corpus must be strictly longer than compact.
-	if len(pretty) <= len(compact) {
-		t.Errorf("pretty output (%d bytes) should be strictly longer than compact (%d bytes); did --pretty actually indent?", len(pretty), len(compact))
-	}
-}
-
-// TestNullFieldsPreservedInBothModes pins S10a acceptance criterion #4:
-// explicit `null` fields are preserved verbatim in BOTH compact and
-// pretty modes. The corpus's `- plain item` → `listItem.checked: null`,
+// #3, byte-stable up to whitespace: stripping every space / newline / tab
+// from `--pretty` output yields exactly the compact output. This is the
+// "one walker emits the same byte stream, pretty is just whitespace
+// re-format" contract. The property is true by construction in the
+// current implementation (pretty mode is `json.Indent` post-processing
+// over the compact byte stream), but the test pins it so a future
+// refactor that introduced a separate pretty walker would have to keep
+// the two walkers byte-stable. Whitespace-stripping is the right
+// comparison op because `json.Indent`'s only contract is "preserve every
+// JSON token in order, insert/remove whitespace between them".
+//
+// #4, nulls preserved: explicit `null` fields are preserved verbatim in
+// BOTH modes. The corpus's `- plain item` → `listItem.checked: null`,
 // `    indented` → `code.lang: null, meta: null`, and
 // `[no-title-link](https://example.com)` → `link.title: null` together
-// cover every never-elide rule called out in S10a acceptance #4.
-//
-// The test asserts each `<key>: null` (or `<key>":null` in compact form)
-// substring appears the expected number of times in each mode. This is
-// a substring check rather than a full structural compare because the
-// per-property focus is on the never-elide rule, not on the full byte
-// stream (which is pinned separately by the fixture suite).
-func TestNullFieldsPreservedInBothModes(t *testing.T) {
+// cover every never-elide rule called out in S10a acceptance #4. Each
+// `<key>: null` (or `<key>":null` in compact form) substring must appear
+// the expected number of times in each mode: a substring check rather
+// than a full structural compare, since the full byte stream is pinned
+// separately by the fixture suite.
+func TestPrettyAndCompactBothModes(t *testing.T) {
 	src := []byte(representativeCorpus)
 
 	compact := emitOnce(t, src, emit.Options{NoPosition: true})
 	pretty := emitOnce(t, src, emit.Options{NoPosition: true, Pretty: true})
+
+	t.Run("byte-stable-up-to-whitespace", func(t *testing.T) {
+		prettyStripped := stripJSONWhitespace(pretty)
+		if !bytes.Equal(compact, prettyStripped) {
+			t.Errorf("compact and whitespace-stripped pretty differ\n  compact:         %q\n  pretty-stripped: %q", compact, prettyStripped)
+		}
+		// Sanity: pretty MUST actually have inserted whitespace (otherwise
+		// the property is trivially true and tells us nothing). Pretty
+		// output for a non-trivial corpus must be strictly longer than
+		// compact.
+		if len(pretty) <= len(compact) {
+			t.Errorf("pretty output (%d bytes) should be strictly longer than compact (%d bytes); did --pretty actually indent?", len(pretty), len(compact))
+		}
+	})
 
 	// The corpus contains:
 	//   - one non-task listItem → "checked":null

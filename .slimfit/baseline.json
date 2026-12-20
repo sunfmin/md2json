@@ -2,12 +2,12 @@
   "suites": {
     "go": {
       "prod_lines": 2156,
-      "test_lines": 3178,
-      "tests": 80,
+      "test_lines": 3179,
+      "tests": 79,
       "failures": 0,
       "test_seconds": 7.498,
-      "covered_lines": 1042,
-      "uncovered_lines": 54
+      "covered_lines": 1048,
+      "uncovered_lines": 48
     }
   },
   "loosened": [],
@@ -188,12 +188,6 @@
     },
     {
       "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/read::TestInvalidUTF8ReturnsTypedReadError",
-      "hash": "d12952ade45d92eb",
-      "reason": "TestInvalidUTF8StdinHardErrors goes through cli on stdin only: Read's nil slice on error, its Path passthrough of a real file path and its Offset field are not observable there"
-    },
-    {
-      "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/cli::TestOutputFlagWritesEnvelopeToFile",
       "hash": "e28746f7761c19ab",
       "reason": "The four output flag forms must replace a seeded file and leave stdout empty. TestEmptyInputNoPositionEmitsEnvelope requires the same bytes on stdout with no output file, so the sinks conflict."
@@ -209,6 +203,12 @@
       "test": "github.com/sunfmin/md2json/internal/cli::TestEmptyStdinOutput",
       "hash": "42d900a7feb435a8",
       "reason": "Setups conflict: this runs Run with a buffer stdout and checks exact stdout bytes, empty stderr and exit 0 for three flag sets; the other runs a failing writer and checks exit 1 and a :0:0: stderr line. Folding them changes the writer one of them checks"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/read::TestInvalidUTF8ReturnsTypedReadError",
+      "hash": "e299d4089f7a88a2",
+      "reason": "TestInvalidUTF8StdinHardErrors goes through cli on stdin only: Read's nil slice on error, its Path passthrough of a real file path, its Offset field and ReadError's own Error() text are not observable there"
     }
   ],
   "kept_spans": [
@@ -231,8 +231,8 @@
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 54,
-      "test_seconds": 8.377
+      "uncovered_lines": 48,
+      "test_seconds": 8.666
     }
   }
 }
