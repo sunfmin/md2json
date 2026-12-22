@@ -50,11 +50,9 @@ func (pt *positionTracker) position(startOff, endOff int) *Position {
 
 // point returns the (line, column, offset) Point for a byte offset into the
 // source. `column` counts UTF-8 code points (NOT bytes) since the start of
-// the line. Offsets past the end of source clamp to the last position.
+// the line. The offset is within [0, len(src)]: every caller's comes from a
+// goldmark segment or is clamped to the source.
 func (pt *positionTracker) point(offset int) Point {
-	if offset > len(pt.src) {
-		offset = len(pt.src)
-	}
 	// Find the line: largest i such that lineStarts[i] <= offset.
 	line := lastIndexLE(pt.lineStarts, offset)
 	lineStart := pt.lineStarts[line]
