@@ -906,6 +906,30 @@ func TestTranslateAutoLinkAndFootnotePositionsAreSourceAccurate(t *testing.T) {
 		}
 	})
 
+	// An earlier copy of the same bytes that goldmark made no link or
+	// reference (plain text, a code span) is passed over.
+	t.Run("after-an-unlinked-copy", func(t *testing.T) {
+		for _, tc := range []struct {
+			src        string
+			start, end int
+		}{
+			{"xhttp://a.bc/ http://a.bc/", 14, 26},
+			{"xhttp://a.bc/ <http://a.bc/>", 14, 28},
+			{"`[^1]` a[^1]\n\n[^1]: n\n", 8, 12},
+		} {
+			src := []byte(tc.src)
+			r, err := parse.Parse(src)
+			if err != nil {
+				t.Fatalf("parse %q: %v", tc.src, err)
+			}
+			inline := Translate(r.Doc, src, Options{}).Children[0].Children
+			got := inline[len(inline)-1]
+			if got.Position.Start.Offset != tc.start || got.Position.End.Offset != tc.end {
+				t.Errorf("%q: %s at [%d, %d), want [%d, %d)", tc.src, got.Type, got.Position.Start.Offset, got.Position.End.Offset, tc.start, tc.end)
+			}
+		}
+	})
+
 	// Bare-URL linkify: position covers just the URL bytes (no surrounding
 	// delimiters in the source).
 	t.Run("bare-url-linkify", func(t *testing.T) {
