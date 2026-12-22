@@ -1,7 +1,5 @@
 package translate
 
-import "bytes"
-
 // positionTracker converts byte offsets in the normalized source into
 // (line, column) Points lazily. CONTEXT.md "Position info" pins the rule:
 // line and column are 1-indexed; column counts UTF-8 code points within the
@@ -29,21 +27,6 @@ type positionTracker struct {
 	// is already passed through every translate call — and avoids a churn
 	// in every function signature.
 	footnoteLabels map[int]string
-
-	// inlineSearchCursor is the byte offset from which `findInline` starts
-	// looking for its next match. Some goldmark inline nodes (AutoLink,
-	// FootnoteLink) do NOT expose their source segment on the public API —
-	// AutoLink's inner `value *Text` is unexported, and FootnoteLink carries
-	// only a numeric `Index`. To recover their source positions, translate
-	// locates their literal source syntax (URL bytes / `[^label]` bytes) via
-	// `bytes.Index(src[cursor:], needle)` and advances `inlineSearchCursor`
-	// past each match. The cursor is per-Translate state (re-initialized to
-	// 0 in every `Translate` call) and follows the AST walk order
-	// (depth-first, in-source order) so successive matches monotonically
-	// advance through the source. This is the same property goldmark itself
-	// relies on for inline parsing: inline nodes are emitted in source order
-	// within their parent block.
-	inlineSearchCursor int
 }
 
 func newPositionTracker(src []byte) *positionTracker {
@@ -54,33 +37,6 @@ func newPositionTracker(src []byte) *positionTracker {
 		}
 	}
 	return &positionTracker{src: src, lineStarts: starts, footnoteLabels: map[int]string{}}
-}
-
-// findInline locates the next occurrence of `needle` in `src` starting at
-// `inlineSearchCursor`, advances the cursor to one past the match end, and
-// returns the match's [start, end) byte range. When the needle is not
-// found at or after the cursor (degenerate case — would only happen if
-// the caller passed bytes goldmark never emitted), returns (cursor,
-// cursor) without advancing, so the caller gets a zero-width position at
-// the cursor location rather than `(0, 0)` placeholder bytes.
-//
-// Empty needle is treated as a no-op: returns (cursor, cursor) without
-// advancing. This is defensive — callers should never pass empty needles
-// (an autolink has at least one URL byte; a footnote label is at least
-// one character per goldmark's parser) but the guard makes the helper
-// robust against a future refactor.
-func (pt *positionTracker) findInline(needle []byte) (start, end int) {
-	if len(needle) == 0 {
-		return pt.inlineSearchCursor, pt.inlineSearchCursor
-	}
-	idx := bytes.Index(pt.src[pt.inlineSearchCursor:], needle)
-	if idx < 0 {
-		return pt.inlineSearchCursor, pt.inlineSearchCursor
-	}
-	start = pt.inlineSearchCursor + idx
-	end = start + len(needle)
-	pt.inlineSearchCursor = end
-	return start, end
 }
 
 // position returns a Position spanning byte offsets [startOff, endOff). Both
@@ -94,14 +50,9 @@ func (pt *positionTracker) position(startOff, endOff int) *Position {
 
 // point returns the (line, column, offset) Point for a byte offset into the
 // source. `column` counts UTF-8 code points (NOT bytes) since the start of
-// the line. Offsets past the end of source clamp to the last position.
+// the line. The offset is within [0, len(src)]: every caller's comes from a
+// goldmark segment or is clamped to the source.
 func (pt *positionTracker) point(offset int) Point {
-	if offset < 0 {
-		offset = 0
-	}
-	if offset > len(pt.src) {
-		offset = len(pt.src)
-	}
 	// Find the line: largest i such that lineStarts[i] <= offset.
 	line := lastIndexLE(pt.lineStarts, offset)
 	lineStart := pt.lineStarts[line]

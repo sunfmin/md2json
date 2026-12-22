@@ -1,13 +1,13 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2156,
-      "test_lines": 3179,
+      "prod_lines": 2140,
+      "test_lines": 3198,
       "tests": 79,
       "failures": 0,
       "test_seconds": 7.498,
-      "covered_lines": 1048,
-      "uncovered_lines": 48
+      "covered_lines": 1045,
+      "uncovered_lines": 38
     }
   },
   "loosened": [],
@@ -76,12 +76,6 @@
       "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateFootnoteReferenceAndDefinition",
       "hash": "db7157a53d797cb9",
-      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
-    },
-    {
-      "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateAutoLinkAndFootnotePositionsAreSourceAccurate",
-      "hash": "06502d05d613759c",
       "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
     },
     {
@@ -209,6 +203,15 @@
       "test": "github.com/sunfmin/md2json/internal/read::TestInvalidUTF8ReturnsTypedReadError",
       "hash": "e299d4089f7a88a2",
       "reason": "TestInvalidUTF8StdinHardErrors goes through cli on stdin only: Read's nil slice on error, its Path passthrough of a real file path, its Offset field and ReadError's own Error() text are not observable there"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json::TestReleaseDryRunRefusesBadDesc",
+      "kind": "slow-test",
+      "hash": "b1071bedc244c0cb",
+      "seconds": 0.584,
+      "suite_seconds": 8.619,
+      "reason": "Its time is six runs of the real packaging/release.sh, one per rule a desc can break: the script is what it checks, each run stops at its first refusal, and no two runs meet the same rule"
     }
   ],
   "kept_spans": [
@@ -231,8 +234,8 @@
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 48,
-      "test_seconds": 8.666
+      "uncovered_lines": 38,
+      "test_seconds": 8.619
     }
   }
 }

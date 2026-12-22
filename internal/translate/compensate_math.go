@@ -277,13 +277,6 @@ func demoteUnclosedDisplayMath(m *mathjax.MathBlock, src []byte, pt *positionTra
 	// Opening-`$$` line: [openingStart, openingEnd) excluding the LF.
 	openingStart := lineStartOffset(src, firstBodyStart-1)
 	openingEnd := firstBodyStart - 1
-	if openingEnd < openingStart {
-		// Defensive: if the source has no LF between the opening fence
-		// and the body (shouldn't happen — the library's Open requires
-		// `$$\n` per `block.go:25-43`), collapse to a zero-width opener
-		// segment.
-		openingEnd = openingStart
-	}
 	children := make([]*Node, 0, lines.Len()+1)
 	children = append(children, &Node{
 		Type:         "text",
