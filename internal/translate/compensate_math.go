@@ -24,11 +24,13 @@ package translate
 //   - `inlineMathDelimitedSpan` — has two callers, one of which is the
 //     happy-path `translateInlineMath`. The shared seam between
 //     compensation and happy-path stays with the happy-path mappers.
-//   - `lineStartOffset` — shared between `demoteUnclosedDisplayMath` (here)
-//     and `blockOffsets` (heading/table/etc. position math in
-//     translate.go). The shared utility stays with its mixed-caller set.
+//   - `lineEndOffset` — shared between the unclosed-`$$` pair (here) and
+//     `translateThematicBreak`. The shared utility stays with its
+//     mixed-caller set.
 
 import (
+	"strings"
+
 	mathjax "github.com/litao91/goldmark-mathjax"
 	"github.com/yuin/goldmark/ast"
 	textm "github.com/yuin/goldmark/text"
@@ -171,149 +173,93 @@ func currencyPredicatesPass(im *mathjax.InlineMath, src []byte) bool {
 	return true
 }
 
-// displayMathClosed returns true iff the source bytes after the body
-// (`src[Lines().Last().Stop:]`) contain a closing-fence line — two-or-more
-// `$` characters followed by a whitespace-only tail (LF or EOF). Returns
-// false (unclosed) when the tail is empty (EOF) or contains nothing but
-// blank / non-fence lines before EOF.
-//
-// Scan rules (per ADR-0004 Decision 5 + `probe/goldmark-mathjax/block.go:49-57`):
-//   - Walk forward from `Lines().Last().Stop`.
-//   - Skip lines that are empty (LF only) or whitespace-only — but a
-//     pure-blank line inside the body never reaches here because the
-//     library appends those to Lines() (see PRD §Out of Scope on the
-//     no-internal-blank-line scope restriction). So in practice the
-//     first non-LF byte after the body either starts the closing fence
-//     or is EOF.
-//   - A closing fence line is a run of `$` of length >= 2 followed by
-//     `util.IsBlank` (whitespace-only) bytes until the next LF or EOF.
-//   - Anything else → unclosed.
-//
-// Deterministic single forward scan over a handful of trailing bytes;
-// not heuristic. Cross-ref CONTEXT.md `Unclosed-display-math fall-through
-// rule`'s "If `litao91/goldmark-mathjax` emits a partial `ast.Math` or
-// hard-errors on unclosed `$$` rather than declining to match, that is
-// a TDD-blocking finding for the `translate` layer to compensate
-// (demote to prose), not a rule reopen."
-func displayMathClosed(lines *textm.Segments, src []byte) bool {
-	if lines == nil || lines.Len() == 0 {
-		// Degenerate (library never produces this for an actually-opened
-		// `$$` block) — treat as closed so we don't fire compensation on
-		// a malformed AST shape we can't reason about.
-		return true
+// displayMathStart returns the offset of the block's opening `$$`. goldmark's
+// `Pos()` is that, except after a tab a container's prefix used only part of:
+// it then counts the tab's leftover columns (three at most) as source bytes.
+// So step back to the nearest `$$` that a prefix or a line start precedes.
+func displayMathStart(m *mathjax.MathBlock, src []byte) int {
+	i := m.Pos()
+	for i > 0 && !(i+2 <= len(src) && string(src[i:i+2]) == "$$" && strings.IndexByte(" \t\n>:", src[i-1]) >= 0) {
+		i--
 	}
-	tailStart := lines.At(lines.Len() - 1).Stop
-	i := tailStart
-	for i < len(src) {
-		// Locate the end of the current line (next LF or EOF).
-		lineEnd := i
-		for lineEnd < len(src) && src[lineEnd] != '\n' {
-			lineEnd++
+	return i
+}
+
+// displayMathClosed reports whether a closing-fence line follows the block:
+// two or more `$` and a whitespace-only tail (ADR-0004 Decision 5). The
+// library emits the same MathBlock either way, so the source bytes decide.
+//
+// The scan starts after the body's last line, or after the opening line when
+// the block has none, and skips blank lines. The bytes are the source's own,
+// so a line still carries its containers' prefix: indentation, and at most
+// one `>` per blockquote the block sits in.
+func displayMathClosed(m *mathjax.MathBlock, src []byte) bool {
+	quotes := 0
+	for p := m.Parent(); p != nil; p = p.Parent() {
+		if p.Kind() == ast.KindBlockquote {
+			quotes++
 		}
+	}
+	i := lineEndOffset(src, displayMathStart(m, src)) + 1
+	if lines := m.Lines(); lines.Len() > 0 {
+		i = lines.At(lines.Len() - 1).Stop
+	}
+	for i < len(src) {
+		lineEnd := lineEndOffset(src, i)
 		line := src[i:lineEnd]
-		// Skip blank / whitespace-only lines (per the library's IsBlank
-		// definition applied uniformly here — ASCII whitespace). Past
-		// one at EOF the loop ends, answering unclosed.
 		if isAllASCIIWhitespace(line) {
 			i = lineEnd + 1
 			continue
 		}
-		// Non-blank line. Closing fence? Skip any leading ASCII spaces/tabs
-		// (the closing `$$` may be indented when the MathBlock is nested
-		// inside a listItem / blockquote — the library's block parser
-		// dedents the line stream before its `util.IndentWidth(line, 0) < 4`
-		// check fires at `probe/goldmark-mathjax/block.go:49`, but the
-		// src-tail bytes we inspect here are pre-dedent), then look for a
-		// `$`-run of length >= 2 followed by a whitespace-only tail. S06
-		// list-item fixture `- $$\n  x\n  $$\n` exercises this: the
-		// closer line in source is `  $$\n` — two-space-indented `$$`.
 		j := 0
-		for j < len(line) && (line[j] == ' ' || line[j] == '\t') {
-			j++
+		for left := quotes; j < len(line); j++ {
+			if line[j] == '>' && left > 0 {
+				left--
+			} else if line[j] != ' ' && line[j] != '\t' {
+				break
+			}
 		}
 		k := j
 		for k < len(line) && line[k] == '$' {
 			k++
 		}
-		if k-j >= 2 && isAllASCIIWhitespace(line[k:]) {
-			return true
-		}
-		// Not a closing fence — unclosed.
-		return false
+		return k-j >= 2 && isAllASCIIWhitespace(line[k:])
 	}
-	// EOF reached with no non-blank line seen → unclosed.
 	return false
 }
 
-// demoteUnclosedDisplayMath emits the unclosed-`$$` compensation: a
-// `paragraph` whose `text` children mirror goldmark's standard prose-
-// paragraph segmentation (one `*ast.Text` per source line, segments
-// stop BEFORE the LF, no embedded LF in any text value).
+// demoteUnclosedDisplayMath emits an unclosed `$$` block as the `paragraph`
+// its lines would have been: one `text` per source line, no LF in any value,
+// mirroring goldmark's prose segmentation. The first text is the opening
+// line, from the `$$` (past any container prefix) to its line's end; then one
+// per body line, if any. The paragraph spans them all.
 //
-// Source range:
-//   - First child (opening `$$` line): from `lineStartOffset(src, Lines().At(0).Start-1)`
-//     to `Lines().At(0).Start - 1` (excludes the LF). For our canonical input
-//     `$$\n\frac{a}{b}\n` (PRD fixture #5), the body's first segment starts
-//     at offset 3, so the opening line spans [0, 2) → text{value:"$$"}.
-//   - Body lines: each Lines() segment, with the trailing LF stripped.
-//     For the canonical input, Lines() has one segment [3, 14) covering
-//     `\frac{a}{b}\n`; we trim the LF and emit text{value:"\\frac{a}{b}"}
-//     spanning [3, 13).
-//
-// Scope restriction: ADR-0004 Decision 5 + PRD §Out of Scope explicitly
-// declare unclosed-`$$` blocks containing an internal blank line OUT OF
-// SCOPE for v1 — goldmark's prose parsing would split those into multiple
-// paragraphs, but this singular-paragraph compensation cannot represent
-// that shape faithfully. We emit whatever the per-line walk produces and
-// don't pin a fixture for that case (see tdd-log).
-//
-// Paragraph position spans from the opening-line start to the body's last
-// segment Stop (matching PRD fixture #5's source range; the trailing LF
-// after the body is excluded since it would normally be consumed by the
-// closing-fence line that doesn't exist here).
+// A body with an internal blank line is out of scope (ADR-0004 Decision 5):
+// prose would split there, and this single paragraph does not.
 func demoteUnclosedDisplayMath(m *mathjax.MathBlock, src []byte, pt *positionTracker) *Node {
+	start := displayMathStart(m, src)
+	end := lineEndOffset(src, start)
+	text := func(start, end int) *Node {
+		return &Node{
+			Type:         "text",
+			Value:        string(src[start:end]),
+			ValuePresent: true,
+			Position:     pt.position(start, end),
+		}
+	}
+	children := []*Node{text(start, end)}
 	lines := m.Lines()
-	firstBodyStart := lines.At(0).Start
-	// Opening-`$$` line: [openingStart, openingEnd) excluding the LF.
-	openingStart := lineStartOffset(src, firstBodyStart-1)
-	openingEnd := firstBodyStart - 1
-	children := make([]*Node, 0, lines.Len()+1)
-	children = append(children, &Node{
-		Type:         "text",
-		Value:        string(src[openingStart:openingEnd]),
-		ValuePresent: true,
-		Position:     pt.position(openingStart, openingEnd),
-	})
 	for i := 0; i < lines.Len(); i++ {
 		seg := lines.At(i)
-		// Strip the trailing LF (if any) from this body line so the
-		// emitted text value has no embedded LF — mirrors goldmark's
-		// standard prose-paragraph text segmentation (one `*ast.Text` per
-		// source line, segments stop BEFORE the LF, per PRD §Notes
-		// "Soft-line-break handling note").
-		stop := seg.Stop
-		if stop > seg.Start && stop <= len(src) && src[stop-1] == '\n' {
-			stop--
+		end = seg.Stop
+		if end > seg.Start && src[end-1] == '\n' {
+			end--
 		}
-		children = append(children, &Node{
-			Type:         "text",
-			Value:        string(src[seg.Start:stop]),
-			ValuePresent: true,
-			Position:     pt.position(seg.Start, stop),
-		})
-	}
-	lastBodyStop := lines.At(lines.Len() - 1).Stop
-	// Match the per-line "stop before LF" convention for the paragraph's
-	// end offset too — so the wire position spans content bytes only,
-	// excluding the trailing LF that closes the body. Consistent with
-	// `paragraphOffsets`'s body-segment-stop usage.
-	endOff := lastBodyStop
-	if endOff > openingStart && endOff <= len(src) && src[endOff-1] == '\n' {
-		endOff--
+		children = append(children, text(seg.Start, end))
 	}
 	return &Node{
 		Type:     "paragraph",
 		Children: children,
-		Position: pt.position(openingStart, endOff),
+		Position: pt.position(start, end),
 	}
 }

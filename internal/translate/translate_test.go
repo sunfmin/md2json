@@ -1,6 +1,7 @@
 package translate
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -1657,5 +1658,50 @@ func TestTranslateHTMLBlockKeepsClosureLine(t *testing.T) {
 	// The end sits past the closure line's newline, as for any html block.
 	if want := (Point{Line: 4, Column: 1, Offset: 12}); h.Position == nil || h.Position.End != want {
 		t.Errorf("Position.End: got %+v, want %+v (past the closure line)", h.Position, want)
+	}
+}
+
+// An unclosed `$$` block keeps its opening line wherever the block sits
+// (CONTEXT.md `Unclosed-display-math fall-through rule`): the paragraph starts
+// at the `$$`, past the container's prefix, with or without a body line. A
+// closed block in a blockquote stays math: its fence follows the `>` markers.
+func TestTranslateUnclosedDisplayMathKeepsOpeningLine(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"top-level", "$$\nx\n", `paragraph[0,4) text[0,2)"$$" text[3,4)"x"`},
+		{"blockquote", "> $$\n> x\n", `paragraph[2,8) text[2,4)"$$" text[7,8)"x"`},
+		{"list-item", "- $$\n  x\n", `paragraph[2,8) text[2,4)"$$" text[7,8)"x"`},
+		{"no-body", "$$x", `paragraph[0,3) text[0,3)"$$x"`},
+		{"no-body-list-item", "1. $$x", `paragraph[3,6) text[3,6)"$$x"`},
+		{"tab-in-blockquote", ">\t$$x", `paragraph[2,5) text[2,5)"$$x"`},
+		{"tab-overshoots-source", "   >\t$$", `paragraph[5,7) text[5,7)"$$"`},
+		{"tab-overshoots-to-later-dollars", "   >\t$$a$$", `paragraph[5,10) text[5,10)"$$a$$"`},
+		{"closed-empty-blockquote", "> $$\n> $$\n", `math[0,0)""`},
+		{"closed-blockquote", "> $$\n> x\n> $$\n", `math[5,9)"x\n"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(c.src)
+			r, err := parse.Parse(src)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			n := Translate(r.Doc, src, Options{}).Children[0]
+			for n.Type == "blockquote" || n.Type == "list" || n.Type == "listItem" {
+				n = n.Children[0]
+			}
+			got := ""
+			for i, n := range append([]*Node{n}, n.Children...) {
+				if i > 0 {
+					got += " "
+				}
+				got += fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
+				if n.ValuePresent {
+					got += fmt.Sprintf("%q", n.Value)
+				}
+			}
+			if got != c.want {
+				t.Errorf("%q: got %s, want %s", c.src, got, c.want)
+			}
+		})
 	}
 }
