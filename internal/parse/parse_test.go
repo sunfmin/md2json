@@ -319,3 +319,39 @@ func TestParseMathBlockOpenedBeforePreviousCloses(t *testing.T) {
 		t.Errorf("second block's lines: got %q, want %q", got, "b")
 	}
 }
+
+// TestParseMathBlockLinesAfterTabInBlockquote holds math blocks whose lines
+// start with a quote's tab, which goldmark hands on as padding. The library
+// counts padding as source bytes: it panicked, lost text, or opened a second
+// block at the closing fence.
+func TestParseMathBlockLinesAfterTabInBlockquote(t *testing.T) {
+	for _, tc := range []struct{ src, want string }{
+		{">  $$\n> \t", ""},
+		{">   $$\n>\t\n", "\n"},
+		{">\t$$\n>\tx\n>\t$$\n", "x\n"},
+		{"> $$\n>\tx\n> $$\n", "x\n"},
+	} {
+		r, err := Parse([]byte(tc.src))
+		if err != nil {
+			t.Fatalf("%q: Parse: %v", tc.src, err)
+		}
+		quote := r.Doc.FirstChild()
+		math, ok := quote.FirstChild().(*mathjax.MathBlock)
+		if !ok || quote.ChildCount() != 1 {
+			t.Errorf("%q: quote holds %d children, first %T; want one *mathjax.MathBlock", tc.src, quote.ChildCount(), quote.FirstChild())
+			continue
+		}
+		got := ""
+		for i := 0; i < math.Lines().Len(); i++ {
+			seg := math.Lines().At(i)
+			if seg.Start > seg.Stop {
+				t.Errorf("%q: line %d is [%d, %d)", tc.src, i, seg.Start, seg.Stop)
+				continue
+			}
+			got += tc.src[seg.Start:seg.Stop]
+		}
+		if got != tc.want {
+			t.Errorf("%q: lines %q, want %q", tc.src, got, tc.want)
+		}
+	}
+}

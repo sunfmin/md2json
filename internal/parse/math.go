@@ -21,46 +21,38 @@ func (mathExtender) Extend(m goldmark.Markdown) {
 	)
 }
 
-// mathBlockParser gives each open math block its own copy of the library's
-// parse state. The library keeps one state per document, under a single
-// context key; goldmark opens a block on the line that ends the one before
-// it, and closes that one after, which cleared the new block's state and
-// made its Continue panic.
+// mathBlockParser corrects two faults of the library's block parser that
+// panic or lose text, one in Close and one in Continue.
 type mathBlockParser struct{ parser.BlockParser }
 
-// mathStatesKey holds the document's map[ast.Node]*mathBlockContext.
-var mathStatesKey = parser.NewContextKey()
+// Close leaves the library's state, one per document, as it is. goldmark
+// opens a block on the line that ends the one before it and only then closes
+// that one; the library's Close cleared the state the new block had just set.
+// Nothing reads a closed block's state: a math block has no children, so one
+// at a time is open, and each Open sets the state anew.
+func (mathBlockParser) Close(ast.Node, text.Reader, parser.Context) {}
 
-func (p mathBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Context) (ast.Node, parser.State) {
-	own := &mathBlockContext{Context: pc}
-	node, state := p.BlockParser.Open(parent, reader, own)
-	if node != nil {
-		states := pc.ComputeIfAbsent(mathStatesKey, func() any {
-			return map[ast.Node]*mathBlockContext{}
-		}).(map[ast.Node]*mathBlockContext)
-		states[node] = own
-	}
-	return node, state
-}
-
+// Continue corrects the library's arithmetic on a line that starts with
+// padding (a tab partly taken by a blockquote's marker): it counts the
+// padding's columns as source bytes, in the line it keeps and in how far it
+// advances the reader.
 func (p mathBlockParser) Continue(node ast.Node, reader text.Reader, pc parser.Context) parser.State {
-	return p.BlockParser.Continue(node, reader, mathState(node, pc))
+	line, segment := reader.PeekLine()
+	state := p.BlockParser.Continue(node, stillReader{reader}, pc)
+	if state == parser.Close {
+		reader.Advance(len(line))
+		return state
+	}
+	last := node.Lines().Len() - 1
+	kept := node.Lines().At(last)
+	kept.Start = max(segment.Start, kept.Start-segment.Padding)
+	node.Lines().Set(last, kept)
+	reader.AdvanceToEOL()
+	return state
 }
 
-func (p mathBlockParser) Close(node ast.Node, reader text.Reader, pc parser.Context) {
-	p.BlockParser.Close(node, reader, mathState(node, pc))
-}
+// stillReader is a reader that its user cannot advance.
+type stillReader struct{ text.Reader }
 
-func mathState(node ast.Node, pc parser.Context) *mathBlockContext {
-	return pc.Get(mathStatesKey).(map[ast.Node]*mathBlockContext)[node]
-}
-
-// mathBlockContext is the document's context with one math block's state in
-// place of the shared one. The library's block parser sets a single key.
-type mathBlockContext struct {
-	parser.Context
-	state any
-}
-
-func (c *mathBlockContext) Get(parser.ContextKey) any          { return c.state }
-func (c *mathBlockContext) Set(_ parser.ContextKey, value any) { c.state = value }
+func (stillReader) Advance(int)                   {}
+func (stillReader) AdvanceAndSetPadding(int, int) {}
