@@ -55,9 +55,9 @@ check = ["test TestTranslateInlineDollarParagraphChildren"]
 
 [[promise]]
 name = "unclosed-display-math"
-says = "The `translate` predicate inspects source bytes after `MathBlock.Lines().Last().Stop`"
+says = "A block is closed only by a fence in its own container"
 source = "docs/adr/0004-math-extension-library.md:21"
-check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren, TestTranslateClosedDisplayMathEmitsMathNode"]
+check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren, TestTranslateClosedDisplayMathEmitsMathNode, TestTranslateDisplayMathFenceAndTabInContainer"]
 
 [[promise]]
 name = "formula-not-for-agents"

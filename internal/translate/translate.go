@@ -25,6 +25,7 @@ import (
 	"bytes"
 
 	mathjax "github.com/litao91/goldmark-mathjax"
+	"github.com/sunfmin/md2json/internal/parse"
 	"github.com/yuin/goldmark/ast"
 	east "github.com/yuin/goldmark/extension/ast"
 	textm "github.com/yuin/goldmark/text"
@@ -38,7 +39,7 @@ import (
 //   - `currencyPostPass(doc, src)` — invoked by `Translate` before walking
 //     children; mutates the goldmark AST in place to enforce CONTEXT.md
 //     `remark-math currency rule` (ADR-0004 Decision 3).
-//   - `displayMathClosed(m, src)` + `demoteUnclosedDisplayMath(m, src, pt)`
+//   - `demoteUnclosedDisplayMath(m, src, pt)`
 //     — invoked by `translateMath` to route the unclosed-`$$` case to the
 //     prose-paragraph compensation (ADR-0004 Decision 5).
 //
@@ -409,16 +410,16 @@ func translateNode(n ast.Node, src []byte, pt *positionTracker) *Node {
 		return translateFootnoteLink(v, src, pt)
 	case *mathjax.InlineMath:
 		return translateInlineMath(v, src, pt)
-	case *mathjax.MathBlock:
+	case *parse.MathBlock:
 		return translateMath(v, src, pt)
 	default:
 		return nil
 	}
 }
 
-// translateMath maps `*mathjax.MathBlock` → mdast
+// translateMath maps `*parse.MathBlock` → mdast
 // `math{value, meta: null, position}` per ADR-0004 Decision 4 (1:1 name
-// alignment between goldmark-side `*mathjax.MathBlock` and mdast `math`).
+// alignment between goldmark-side `*parse.MathBlock` and mdast `math`).
 //
 // `value` is the literal interior bytes between the `$$` fences, with each
 // content line's trailing `\n` preserved including the final line's `\n`,
@@ -443,14 +444,14 @@ func translateNode(n ast.Node, src []byte, pt *positionTracker) *Node {
 // info" treats fenced-block fences as out-of-span on the same precedent;
 // translate's fenced-code helper has shipped with this shape since S06).
 //
-// Closed-vs-unclosed branch (S05, ADR-0004 Decision 5): the library
+// Closed-vs-unclosed branch (S05, ADR-0004 Decision 5): the parser
 // emits a MathBlock regardless of whether the closing `$$` was actually
-// written, so `translateMath` first asks `displayMathClosed` and routes
+// written, so `translateMath` first asks its `Closed` and routes
 // the unclosed case to `demoteUnclosedDisplayMath` (paragraph emit).
 // Only the closed case reaches the `math`-node emit below; its position
 // math is described by the paragraph above.
-func translateMath(m *mathjax.MathBlock, src []byte, pt *positionTracker) *Node {
-	if !displayMathClosed(m, src) {
+func translateMath(m *parse.MathBlock, src []byte, pt *positionTracker) *Node {
+	if !m.Closed {
 		return demoteUnclosedDisplayMath(m, src, pt)
 	}
 	lines := m.Lines()

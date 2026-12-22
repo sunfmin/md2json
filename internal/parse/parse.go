@@ -102,7 +102,7 @@ func newGoldmarkWith(extras ...goldmark.Extender) goldmark.Markdown {
 	// goldmark's extension-priority resolution sees a stable input.
 	//
 	// S01 wires the extension only; S02/S03 add the translate-layer
-	// mapping from *mathjax.InlineMath / *mathjax.MathBlock to mdast
+	// mapping from *mathjax.InlineMath / *MathBlock to mdast
 	// `inlineMath` / `math` nodes plus the currency-rule post-pass
 	// (ADR-0004 Decision 3) and the unclosed-`$$` compensation
 	// (ADR-0004 Decision 5).
