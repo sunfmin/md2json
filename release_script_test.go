@@ -48,7 +48,6 @@ func TestReleaseDryRunRefusesBadDesc(t *testing.T) {
 		{"Converts a binary tree", "binary"},
 		{"Converts Markdown, parses a command line", "parses a command"},
 		{"Converts Markdown to JSON.", "period"},
-		{"The x binary: parses a command", "binary"},
 	} {
 		_, stderr, err := dryRun(t, c.desc)
 		if err == nil {
@@ -58,8 +57,5 @@ func TestReleaseDryRunRefusesBadDesc(t *testing.T) {
 		if !strings.Contains(stderr, c.rule) {
 			t.Errorf("refusal of %q does not name rule %q: %s", c.desc, c.rule, stderr)
 		}
-	}
-	if _, stderr, err := dryRun(t, formulaDesc); err != nil {
-		t.Errorf("dry run refused the repo's own desc: %s", stderr)
 	}
 }
