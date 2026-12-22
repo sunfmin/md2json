@@ -1198,7 +1198,7 @@ func TestTranslateInlineMathInsideListItemParagraph(t *testing.T) {
 // library's block parser fires at the (dedented) `$$` line inside the
 // list-item's lazy-continuation context. No translate compensation
 // required for this shape — the closed-fence predicate finds the closing
-// `$$` line past the body, so S05's `displayMathClosed` returns true
+// `$$` line past the body, so the block's `Closed` is true
 // and the normal `math`-node emit path runs.
 //
 // Input (8-line shape per PRD #10a): `- $$\n  x\n  $$\n` — list bullet
@@ -1442,19 +1442,62 @@ func TestTranslateFencedCodeBlockSplitsInfoIntoLangAndMeta(t *testing.T) {
 	}
 }
 
-// displayMathClosed skips blank lines after the body before looking for the
-// closing fence (ADR-0004 Decision 5): a blockquote's `$$` body followed by
-// a blank line and then `$$` stays math, not demoted prose.
-func TestTranslateDisplayMathClosedPastBlankLine(t *testing.T) {
-	src := []byte("> $$\n> x\n\n$$\n")
-	r, err := parse.Parse(src)
+// A `$$` block closes only on a fence in its own container, and its lines
+// keep their bytes behind a tab (ADR-0004 Decisions 2 and 5): a fence after
+// the container ended opens the next block instead.
+func TestTranslateDisplayMathFenceAndTabInContainer(t *testing.T) {
+	cases := []struct {
+		name, src string
+		want      []string
+	}{
+		{"tab-overshoots-to-next-line", "   >\t$$\n$$x\n", []string{`paragraph[5,7) text[5,7)"$$"`, `paragraph[8,11) text[8,11)"$$x"`}},
+		{"tab-before-body", ">\t$$\n>\txyz\n", []string{`paragraph[2,10) text[2,4)"$$" text[7,10)"xyz"`}},
+		{"tab-indented-list-item", "- a\n\n\t$$\n\tx\n\t$$\n", []string{`paragraph[2,3) text[2,3)"a"`, `math[9,12)"x\n"`}},
+		{"next-block-is-math", "> $$x\n\n$$\ny\n$$\n", []string{`paragraph[2,5) text[2,5)"$$x"`, `math[10,12)"y\n"`}},
+		{"fence-past-quote", "> $$\n> x\n\n$$\n", []string{`paragraph[2,8) text[2,4)"$$" text[7,8)"x"`, `paragraph[10,12) text[10,12)"$$"`}},
+		{"fence-past-blank-line-in-list-item", "- $$\n  x\n\n  $$\n", []string{`math[5,10)"x\n\n"`}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := leafBlocks(t, c.src); !slices.Equal(got, c.want) {
+				t.Errorf("%q:\n got %q\nwant %q", c.src, got, c.want)
+			}
+		})
+	}
+}
+
+// leafBlocks translates src and returns its leaf blocks in order, each with
+// its children, as `type[start,end)"value"`.
+func leafBlocks(t *testing.T, src string) []string {
+	t.Helper()
+	r, err := parse.Parse([]byte(src))
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	quote := Translate(r.Doc, src, Options{}).Children[0]
-	if got := quote.Children[0]; got.Type != "math" || got.Value != "x\n" {
-		t.Errorf("blockquote child: got %q %q, want math \"x\\n\"", got.Type, got.Value)
+	var blocks []string
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		switch n.Type {
+		case "root", "blockquote", "list", "listItem":
+			for _, c := range n.Children {
+				walk(c)
+			}
+			return
+		}
+		got := ""
+		for i, n := range append([]*Node{n}, n.Children...) {
+			if i > 0 {
+				got += " "
+			}
+			got += fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
+			if n.ValuePresent {
+				got += fmt.Sprintf("%q", n.Value)
+			}
+		}
+		blocks = append(blocks, got)
 	}
+	walk(Translate(r.Doc, []byte(src), Options{}))
+	return blocks
 }
 
 // Indented code carries `lang` and `meta` nil (`null` on the wire) and the
@@ -1680,27 +1723,8 @@ func TestTranslateUnclosedDisplayMathKeepsOpeningLine(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			src := []byte(c.src)
-			r, err := parse.Parse(src)
-			if err != nil {
-				t.Fatalf("parse: %v", err)
-			}
-			n := Translate(r.Doc, src, Options{}).Children[0]
-			for n.Type == "blockquote" || n.Type == "list" || n.Type == "listItem" {
-				n = n.Children[0]
-			}
-			got := ""
-			for i, n := range append([]*Node{n}, n.Children...) {
-				if i > 0 {
-					got += " "
-				}
-				got += fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
-				if n.ValuePresent {
-					got += fmt.Sprintf("%q", n.Value)
-				}
-			}
-			if got != c.want {
-				t.Errorf("%q: got %s, want %s", c.src, got, c.want)
+			if got := leafBlocks(t, c.src); !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%q: got %q, want %s", c.src, got, c.want)
 			}
 		})
 	}

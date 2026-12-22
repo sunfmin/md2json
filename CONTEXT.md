@@ -61,7 +61,7 @@ _Avoid_: `mathInline`, one `math` node with a display flag.
 _Avoid_: `blockMath`, `mathBlock`, `displayMath`.
 
 **Unclosed-display-math fall-through rule**:
-A `$$` with no closing `$$` is no math block: its lines emit as an ordinary paragraph, nothing dropped, no error (`displayMathClosed`, ADR 0004).
+A `$$` with no closing `$$` is no math block: its lines emit as an ordinary paragraph, nothing dropped, no error (`MathBlock.Closed` in `internal/parse`, ADR 0004).
 _Avoid_: a hard error, dropped bytes, a phantom closing fence.
 
 **mdast node-set v1**:

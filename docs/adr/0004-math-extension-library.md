@@ -12,13 +12,13 @@ Dollar-sign math adds `inlineMath` and `math{meta: null}` to mdast node-set v1 (
 
 1. **Library: `github.com/litao91/goldmark-mathjax`**, its HTML renderer unused.
 
-2. **Wiring**: appended to `parse.New`'s extension list, ADR 0002's one-function convention. `internal/parse` registers the library's two parsers itself, its block parser wrapped against two faults that panic or lose text: closing a block clears the parse state of one opened on the same line, and a line's padding (a tab after `>`) is counted as source bytes.
+2. **Wiring**: appended to `parse.New`'s extension list, ADR 0002's one-function convention. `internal/parse` registers the library's two parsers itself, its block parser wrapped against two faults that panic, lose text or misplace the block: closing a block clears the parse state of one opened on the same line, and a line's padding (a tab after `>`) is counted as source bytes. Its node records whether the fence was met.
 
 3. **Currency rule fidelity — translate-layer demote-only post-pass.** The library matches any equal `$`-run, with no whitespace or digit checks, so `translate` re-applies the remark-math currency rule to each `*ast.InlineMath` against the source bytes and demotes a failing one to text over its whole `$...$` span, coalesced with its neighbours. It never re-promotes or rescans: no library swap, no parser fork.
 
 4. **goldmark nodes**: `*ast.InlineMath` maps to `inlineMath{value}`, `*ast.Math` to `math{value, meta: null}`. These names stay out of CONTEXT.md, which speaks only the wire contract.
 
-5. **Unclosed `$$` is compensated in `translate`.** The library opens a math block on any `$$` and does not record whether it closed. The `translate` predicate inspects source bytes after `MathBlock.Lines().Last().Stop`, or the opening line of an empty body: past blank lines and the block's own `>` markers, a line of two or more `$` and a whitespace tail means closed; all else is unclosed, emitted as one paragraph of one text per source line. An unclosed body with an internal blank line is out of scope.
+5. **Unclosed `$$` is compensated in `translate`.** The library opens a math block on any `$$`. A block is closed only by a fence in its own container: a `$$` after the blockquote or list item ended opens the next block. An unclosed block is emitted as one paragraph of one text per source line. This replaces a scan of the bytes after the body, which took that opener for the fence. An unclosed body with an internal blank line is out of scope.
 
 6. **No runtime toggle.** Math is always on; the six v1 flags are unchanged.
 
