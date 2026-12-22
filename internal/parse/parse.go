@@ -46,7 +46,6 @@ import (
 	"strconv"
 	"strings"
 
-	mathjax "github.com/litao91/goldmark-mathjax"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -97,9 +96,7 @@ func newGoldmarkWith(extras ...goldmark.Extender) goldmark.Markdown {
 	// GFM + Footnote (existing v1 base set), plus the math extender from
 	// the v1.x math Run. Wired here per ADR-0004 Decision 1 + 2: the
 	// math extender is appended to parse.New's single-function extension
-	// list, no central registry, no runtime toggle. md2json never emits
-	// HTML, so the math extender's Renderer side is unused (same pattern
-	// as GFM / Footnote / Frontmatter in ADR-0002). Registration order
+	// list, no central registry, no runtime toggle. Registration order
 	// (GFM → Footnote → math → caller-supplied extras) is preserved so
 	// goldmark's extension-priority resolution sees a stable input.
 	//
@@ -108,7 +105,7 @@ func newGoldmarkWith(extras ...goldmark.Extender) goldmark.Markdown {
 	// `inlineMath` / `math` nodes plus the currency-rule post-pass
 	// (ADR-0004 Decision 3) and the unclosed-`$$` compensation
 	// (ADR-0004 Decision 5).
-	exts = append(exts, extension.GFM, extension.Footnote, mathjax.NewMathJax())
+	exts = append(exts, extension.GFM, extension.Footnote, mathExtender{})
 	exts = append(exts, extras...)
 	return goldmark.New(goldmark.WithExtensions(exts...))
 }

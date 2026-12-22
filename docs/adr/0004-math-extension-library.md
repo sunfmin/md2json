@@ -12,7 +12,7 @@ Dollar-sign math adds `inlineMath` and `math{meta: null}` to mdast node-set v1 (
 
 1. **Library: `github.com/litao91/goldmark-mathjax`**, its HTML renderer unused.
 
-2. **Wiring**: appended to `parse.New`'s extension list, ADR 0002's one-function convention.
+2. **Wiring**: appended to `parse.New`'s extension list, ADR 0002's one-function convention. `internal/parse` registers the library's two parsers itself, its block parser wrapped so that each open block keeps its own parse state: the library keeps one per document and panics when a `$$` line opens a block before the previous one closes.
 
 3. **Currency rule fidelity — translate-layer demote-only post-pass.** The library matches any equal `$`-run, with no whitespace or digit checks, so `translate` re-applies the remark-math currency rule to each `*ast.InlineMath` against the source bytes and demotes a failing one to text over its whole `$...$` span, coalesced with its neighbours. It never re-promotes or rescans: no library swap, no parser fork.
 
