@@ -22,6 +22,8 @@
 package translate
 
 import (
+	"bytes"
+
 	mathjax "github.com/litao91/goldmark-mathjax"
 	"github.com/yuin/goldmark/ast"
 	east "github.com/yuin/goldmark/extension/ast"
@@ -404,7 +406,7 @@ func translateNode(n ast.Node, src []byte, pt *positionTracker) *Node {
 	case *east.Strikethrough:
 		return translateStrikethrough(v, src, pt)
 	case *east.FootnoteLink:
-		return translateFootnoteLink(v, pt)
+		return translateFootnoteLink(v, src, pt)
 	case *mathjax.InlineMath:
 		return translateInlineMath(v, src, pt)
 	case *mathjax.MathBlock:
@@ -1033,18 +1035,12 @@ func translateTableCell(cell *east.TableCell, src []byte, pt *positionTracker) *
 //     inner `*Text` segment covers the literal URL bytes; no surrounding
 //     delimiters in the source.
 //
-// Position: goldmark's `AutoLink` is a `BaseInline` whose inner
-// `value *Text` (carrying the URL segment) is unexported. We can't pull
-// the segment directly. Pragmatic recovery: use `Label(src)` to get the
-// literal URL bytes (which match the inner segment, not the protocol-
-// prefixed URL), then locate that substring in the source via the
-// translate-level cursor on `positionTracker` (`inlineSearchCursor`)
-// which is advanced after each successful match. The cursor is
-// per-Translate state, not document-wide, so it cannot drift across
-// invocations. For the angle-bracket flavor we check the byte immediately
-// before the match for `<` and extend the span by 1 on each side if
-// present (mdast convention: position spans the full source syntax,
-// including delimiters).
+// Position: goldmark keeps the inner segment unexported, but `Pos()` says
+// where its inline parser matched: at the URL itself, or one byte before it
+// when the match took in the `<`, or the space or punctuation that linkify
+// lets stand before a bare URL. For the angle-bracket flavor the span is
+// extended by 1 on each side (mdast convention: position spans the full
+// source syntax, including delimiters).
 //
 // The synthetic child `text` node carries the URL string as its `value`
 // (mdast convention: the autolink's display text IS the URL itself,
@@ -1058,8 +1054,12 @@ func translateAutoLink(a *ast.AutoLink, src []byte, pt *positionTracker) *Node {
 	// prefix — i.e. the literal source bytes goldmark stored in the inner
 	// `*Text` segment. That's exactly what we need to locate the segment
 	// in the source.
-	label := string(a.Label(src))
-	innerStart, innerEnd := pt.findInline([]byte(label))
+	label := a.Label(src)
+	innerStart := a.Pos()
+	if !bytes.HasPrefix(src[innerStart:], label) {
+		innerStart++
+	}
+	innerEnd := innerStart + len(label)
 	// Angle-bracket flavor: the source has `<` immediately before and `>`
 	// immediately after the inner URL segment. Extend the outer position
 	// by 1 byte on each side so it covers the full `<URL>` syntax. We
@@ -1142,21 +1142,18 @@ func translateFootnote(n ast.Node, src []byte, pt *positionTracker) *Node {
 // a FootnoteLink without a matching definition, which goldmark's parser
 // does not), the reference silent-drops by returning nil.
 //
-// Position: `*east.FootnoteLink` is a `BaseInline` carrying ONLY an
-// integer `Index` — no segment, no source bytes. To recover its source
-// position we locate the literal `[^label]` syntax in the source via
-// `pt.findInline`, which advances a translate-level cursor in source
-// order. The same per-Translate cursor mechanism powers
-// `translateAutoLink`'s position recovery; see `position.go`'s
-// `inlineSearchCursor` comment for the in-source-order ordering
-// guarantee.
-func translateFootnoteLink(f *east.FootnoteLink, pt *positionTracker) *Node {
+// Position: `Pos()` is where goldmark's footnote parser matched, which is
+// the `!` when one stands before the `[^label]` (it stays text).
+func translateFootnoteLink(f *east.FootnoteLink, src []byte, pt *positionTracker) *Node {
 	label, ok := pt.footnoteLabels[f.Index]
 	if !ok {
 		return nil
 	}
-	needle := []byte("[^" + label + "]")
-	start, end := pt.findInline(needle)
+	start := f.Pos()
+	if src[start] == '!' {
+		start++
+	}
+	end := start + len("[^"+label+"]")
 	return &Node{
 		Type:       "footnoteReference",
 		Identifier: label,

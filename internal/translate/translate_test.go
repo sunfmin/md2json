@@ -2,6 +2,7 @@ package translate
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/sunfmin/md2json/internal/parse"
@@ -817,13 +818,10 @@ func itoa(i int) string {
 // footnoteReference positions must be SOURCE-ACCURATE, not just non-zero.
 // The property test in TestTranslateEveryEmittedNodeHasNonPlaceholderPosition
 // only catches the `(0,0)` placeholder; it would happily accept any other
-// position. This test pins the actual source byte ranges so a future
-// refactor that broke `findInline`'s monotonic-cursor invariant (e.g. by
-// re-walking out of source order) would surface here.
+// position. This test pins the actual source byte ranges.
 func TestTranslateAutoLinkAndFootnotePositionsAreSourceAccurate(t *testing.T) {
 	// Source: "<https://x.com> <https://y.com>\n"
-	// Two angle-bracket autolinks on the same line. The cursor must
-	// advance past the first match before locating the second.
+	// Two angle-bracket autolinks on the same line.
 	t.Run("angle-bracket-twice", func(t *testing.T) {
 		src := []byte("<https://x.com> <https://y.com>\n")
 		r, err := parse.Parse(src)
@@ -854,7 +852,7 @@ func TestTranslateAutoLinkAndFootnotePositionsAreSourceAccurate(t *testing.T) {
 		}
 		// Want: spans `<https://y.com>` — offsets [16, 31).
 		if linkB.Position.Start.Offset != 16 || linkB.Position.End.Offset != 31 {
-			t.Errorf("second link Position: got [%d, %d), want [16, 31) (cursor must advance past first match before locating second)", linkB.Position.Start.Offset, linkB.Position.End.Offset)
+			t.Errorf("second link Position: got [%d, %d), want [16, 31)", linkB.Position.Start.Offset, linkB.Position.End.Offset)
 		}
 	})
 
@@ -880,6 +878,31 @@ func TestTranslateAutoLinkAndFootnotePositionsAreSourceAccurate(t *testing.T) {
 		}
 		if fnref.Position.Start.Offset != 10 || fnref.Position.End.Offset != 14 {
 			t.Errorf("footnoteReference Position: got [%d, %d), want [10, 14) (covers `[^a]` in source)", fnref.Position.Start.Offset, fnref.Position.End.Offset)
+		}
+	})
+
+	// A definition may stand before its reference, though its node comes
+	// last in the tree: each node still points at its own source bytes.
+	t.Run("definition-before-reference", func(t *testing.T) {
+		src := []byte("[^a]: see <https://x.com>\n\nmore www.y.com ![^a]\n")
+		r, err := parse.Parse(src)
+		if err != nil {
+			t.Fatalf("parse: %v", err)
+		}
+		var got []string
+		var walk func(n *Node)
+		walk = func(n *Node) {
+			if n.Type == "link" || n.Type == "footnoteReference" {
+				got = append(got, string(src[n.Position.Start.Offset:n.Position.End.Offset]))
+			}
+			for _, c := range n.Children {
+				walk(c)
+			}
+		}
+		walk(Translate(r.Doc, src, Options{}))
+		want := []string{"www.y.com", "[^a]", "<https://x.com>"}
+		if !slices.Equal(got, want) {
+			t.Errorf("source of links and references: got %q, want %q", got, want)
 		}
 	})
 
@@ -915,7 +938,7 @@ func TestTranslateAutoLinkAndFootnotePositionsAreSourceAccurate(t *testing.T) {
 // established at the translate-unit layer; the new fixture `52-single-
 // newline-default` pins the one-newline shape. This test re-asserts the
 // empty case at the translate-unit layer so a regression in S10's
-// changes (the new thematicBreak handler, the findInline cursor, etc.)
+// changes (the new thematicBreak handler, etc.)
 // can't silently break the empty-doc baseline without surfacing here too.
 func TestTranslateEmptyDocStillHasZeroWidthRootPosition(t *testing.T) {
 	src := []byte{}
