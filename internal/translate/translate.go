@@ -38,7 +38,7 @@ import (
 //   - `currencyPostPass(doc, src)` — invoked by `Translate` before walking
 //     children; mutates the goldmark AST in place to enforce CONTEXT.md
 //     `remark-math currency rule` (ADR-0004 Decision 3).
-//   - `displayMathClosed(lines, src)` + `demoteUnclosedDisplayMath(m, src, pt)`
+//   - `displayMathClosed(m, src)` + `demoteUnclosedDisplayMath(m, src, pt)`
 //     — invoked by `translateMath` to route the unclosed-`$$` case to the
 //     prose-paragraph compensation (ADR-0004 Decision 5).
 //
@@ -450,10 +450,10 @@ func translateNode(n ast.Node, src []byte, pt *positionTracker) *Node {
 // Only the closed case reaches the `math`-node emit below; its position
 // math is described by the paragraph above.
 func translateMath(m *mathjax.MathBlock, src []byte, pt *positionTracker) *Node {
-	lines := m.Lines()
-	if !displayMathClosed(lines, src) {
+	if !displayMathClosed(m, src) {
 		return demoteUnclosedDisplayMath(m, src, pt)
 	}
+	lines := m.Lines()
 	value := string(lines.Value(src))
 	startOff, endOff := blockOffsets(lines, src)
 	return &Node{
@@ -698,10 +698,7 @@ func translateBlockquote(bq *ast.Blockquote, src []byte, pt *positionTracker) *N
 // position spans the entire marker line.
 func translateThematicBreak(tb *ast.ThematicBreak, src []byte, pt *positionTracker) *Node {
 	start := tb.Pos()
-	end := start
-	for end < len(src) && src[end] != '\n' {
-		end++
-	}
+	end := lineEndOffset(src, start)
 	return &Node{
 		Type:     "thematicBreak",
 		Position: pt.position(start, end),
@@ -1372,6 +1369,15 @@ func lineStartOffset(src []byte, offset int) int {
 		i--
 	}
 	return i
+}
+
+// lineEndOffset returns the byte offset of the end of the line containing
+// `offset`: its `\n`, or len(src) on a last line without one.
+func lineEndOffset(src []byte, offset int) int {
+	for offset < len(src) && src[offset] != '\n' {
+		offset++
+	}
+	return offset
 }
 
 // rootPosition computes the source-range position for the root node by

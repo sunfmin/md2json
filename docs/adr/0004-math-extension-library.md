@@ -18,7 +18,7 @@ Dollar-sign math adds `inlineMath` and `math{meta: null}` to mdast node-set v1 (
 
 4. **goldmark nodes**: `*ast.InlineMath` maps to `inlineMath{value}`, `*ast.Math` to `math{value, meta: null}`. These names stay out of CONTEXT.md, which speaks only the wire contract.
 
-5. **Unclosed `$$` is compensated in `translate`.** The library opens a math block on any `$$` and records nothing of whether it closed, so the AST cannot tell. The `translate` predicate inspects source bytes after `MathBlock.Lines().Last().Stop`: skipping blank lines, a next line of two or more `$` and a whitespace tail means closed; anything else, or EOF, means unclosed, emitted as one paragraph of one text per source line. An unclosed body with an internal blank line is out of scope.
+5. **Unclosed `$$` is compensated in `translate`.** The library opens a math block on any `$$` and does not record whether it closed. The `translate` predicate inspects source bytes after `MathBlock.Lines().Last().Stop`, or the opening line of an empty body: past blank lines and the block's own `>` markers, a line of two or more `$` and a whitespace tail means closed; all else is unclosed, emitted as one paragraph of one text per source line. An unclosed body with an internal blank line is out of scope.
 
 6. **No runtime toggle.** Math is always on; the six v1 flags are unchanged.
 
