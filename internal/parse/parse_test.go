@@ -2,6 +2,7 @@ package parse
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	mathjax "github.com/litao91/goldmark-mathjax"
@@ -244,6 +245,38 @@ func TestParseUnclosedFenceTreatsAllAsBody(t *testing.T) {
 			}
 			if r.Doc.ChildCount() == 0 {
 				t.Errorf("Doc should have body children (the `---` line is a thematic break); got 0")
+			}
+		})
+	}
+}
+
+// A `---` below line 1 opens no frontmatter: it is a thematic break and what
+// follows it stays body, whether or not that would parse as YAML.
+func TestParseFenceOnLineTwoIsBody(t *testing.T) {
+	brk, para := ast.KindThematicBreak, ast.KindParagraph
+	cases := []struct {
+		src  string
+		want []ast.NodeKind
+	}{
+		{"# T\n---\nhello\n", []ast.NodeKind{ast.KindHeading, brk, para}},
+		{"\n---\nhello\n", []ast.NodeKind{brk, para}},
+		{"# T\n---\na: b: c\n", []ast.NodeKind{ast.KindHeading, brk, para}},
+	}
+	for _, c := range cases {
+		t.Run(c.src, func(t *testing.T) {
+			r, err := Parse([]byte(c.src))
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if r.Frontmatter != nil {
+				t.Errorf("Frontmatter: got %v, want nil", r.Frontmatter)
+			}
+			var got []ast.NodeKind
+			for n := r.Doc.FirstChild(); n != nil; n = n.NextSibling() {
+				got = append(got, n.Kind())
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("Doc's children: got %v, want %v", got, c.want)
 			}
 		})
 	}

@@ -6,8 +6,8 @@
 // (policy)"; PRD user stories 21, 22, 28):
 //
 //   - A document opens with `---` on line 1 → potential YAML frontmatter.
-//     We pre-scan the (normalized) bytes once to decide: closed fence,
-//     unclosed fence, or no frontmatter at all. The pre-scan is necessary
+//     We pre-scan the (normalized) bytes once to decide whether that fence
+//     closes. The pre-scan is necessary
 //     because `go.abhg.dev/goldmark/frontmatter`'s open-without-close
 //     behavior is "greedy consume to EOF + try to YAML-parse the body" —
 //     which silently lifts body content as frontmatter when the body
@@ -29,14 +29,15 @@
 //     back to 1 per CONTEXT.md "Error format" (`round unknown column up
 //     to 1, never 0`).
 //
-//   - No frontmatter at all (no `---` at line 1) → goldmark sees the
-//     bytes unchanged; `frontmatter` is `nil`.
+//   - No frontmatter at all (no `---` at line 1) → the whole document is
+//     body; `frontmatter` is `nil`. The library's parser must not run here:
+//     it also takes a `---` on line 2 as an opening fence.
 //
 // We construct two goldmark instances rather than one (see `New` and
 // `newWithoutFrontmatter`): with the frontmatter extension for the
-// closed/no-frontmatter paths, and without it for the unclosed-fence path
-// (so the leading `---` line becomes a CommonMark `ThematicBreak` rather
-// than the trigger for greedy frontmatter consumption).
+// closed-fence path, and without it for every other document (so a `---`
+// line becomes a CommonMark `ThematicBreak` rather than the trigger for
+// greedy frontmatter consumption).
 package parse
 
 import (
@@ -73,10 +74,10 @@ func New() goldmark.Markdown {
 }
 
 // newWithoutFrontmatter constructs the same goldmark.Markdown as `New` but
-// without the frontmatter extender registered. Used for the unclosed-fence
-// code path: with the extender disabled, a leading `---` line parses as a
-// CommonMark `ThematicBreak` (the body-only interpretation) rather than as
-// the opening of a greedy frontmatter consumer.
+// without the frontmatter extender registered. Used for every document
+// without a closed fence at the top: with the extender disabled, a `---`
+// line parses as a CommonMark `ThematicBreak` (the body-only interpretation)
+// rather than as the opening of a greedy frontmatter consumer.
 func newWithoutFrontmatter() goldmark.Markdown {
 	return newGoldmarkWith()
 }
@@ -144,37 +145,20 @@ func (e *InvalidFrontmatterError) Error() string {
 	return fmt.Sprintf("invalid frontmatter: %s", e.Msg)
 }
 
-// frontmatterState reports what the pre-scan found at the top of the
-// (normalized) source. closedFence is the happy path; unclosedFence is the
-// "treat as body" rule; noFrontmatter is "source doesn't even start with
-// `---`."
-type frontmatterState int
+// yamlStartLine is the 1-indexed source line of the YAML region's first
+// line: the opening fence is always on line 1. mapYAMLError uses it to
+// translate YAML-region-relative line numbers into source-relative ones.
+const yamlStartLine = 2
 
-const (
-	noFrontmatter frontmatterState = iota
-	closedFence
-	unclosedFence
-)
-
-// scanResult records what the pre-scan found. yamlStartLine is the
-// 1-indexed source line of the YAML region's first line (always 2 when
-// state == closedFence, since the opening fence is on line 1); used by
-// mapYAMLError to translate YAML-region-relative line numbers into
-// source-relative ones. For the other states it is zero.
-type scanResult struct {
-	state         frontmatterState
-	yamlStartLine int
-}
-
-// preScan walks the normalized source once and reports the frontmatter
-// state. It does NOT decode YAML; it only finds fence boundaries.
+// hasClosedFence walks the normalized source once and reports whether it
+// opens with a closed frontmatter fence. It does NOT decode YAML; it only
+// finds fence boundaries.
 //
 // A frontmatter fence is a line consisting of exactly N dashes (N >= 3)
 // and nothing else (matching goldmark/frontmatter's `lineDelim`). The
 // opening fence must be at line 1; the closing fence is the next line
-// after line 1 with the SAME dash count. If no matching closing fence
-// is found before EOF, the state is unclosedFence (body-only rule).
-func preScan(src []byte) scanResult {
+// after line 1 with the SAME dash count.
+func hasClosedFence(src []byte) bool {
 	// Find the end of line 1 (the first '\n', or EOF).
 	nl := bytes.IndexByte(src, '\n')
 	var firstLine []byte
@@ -185,12 +169,12 @@ func preScan(src []byte) scanResult {
 	}
 	openCount := dashFenceCount(firstLine)
 	if openCount < 3 {
-		return scanResult{state: noFrontmatter}
+		return false
 	}
 	if nl < 0 {
 		// Edge case: source is exactly the opening fence with no trailing
 		// newline. Unclosed by definition.
-		return scanResult{state: unclosedFence}
+		return false
 	}
 	// Scan subsequent lines for an exact-match closing fence.
 	i := nl + 1
@@ -206,11 +190,11 @@ func preScan(src []byte) scanResult {
 			nextStart = i + nlIdx + 1
 		}
 		if dashFenceCount(line) == openCount {
-			return scanResult{state: closedFence, yamlStartLine: 2}
+			return true
 		}
 		i = nextStart
 	}
-	return scanResult{state: unclosedFence}
+	return false
 }
 
 // dashFenceCount returns N if `line` is exactly N >= 3 dash characters,
@@ -249,11 +233,9 @@ var yamlTypeErrorLineRe = regexp.MustCompile(`^line (\d+): (.*)$`)
 // body-only rule, malformed-YAML hard error) is enforced via the pre-scan
 // described on the package comment.
 func Parse(src []byte) (Result, error) {
-	scan := preScan(src)
-
-	if scan.state == unclosedFence {
+	if !hasClosedFence(src) {
 		// Body-only rule: parse the entire source with the frontmatter
-		// extension OFF so the leading `---` parses as a CommonMark
+		// extension OFF so a `---` on line 1 or 2 parses as a CommonMark
 		// ThematicBreak and the rest as normal body content.
 		md := newWithoutFrontmatter()
 		root := md.Parser().Parse(text.NewReader(src))
@@ -261,10 +243,9 @@ func Parse(src []byte) (Result, error) {
 		return Result{Doc: doc, Frontmatter: nil}, nil
 	}
 
-	// closedFence or noFrontmatter — both use the with-frontmatter parser.
-	// In the closedFence case the extender will lift the fenced block and
-	// strip it from the body; we then YAML-decode the raw bytes ourselves
-	// so the error path can carry source-relative line/col info.
+	// The extender lifts the fenced block and strips it from the body; we
+	// then YAML-decode the raw bytes ourselves so the error path can carry
+	// source-relative line/col info.
 	md := New()
 	ctx := parser.NewContext()
 	reader := text.NewReader(src)
@@ -275,7 +256,7 @@ func Parse(src []byte) (Result, error) {
 	if data := frontmatter.Get(ctx); data != nil {
 		var v any
 		if err := data.Decode(&v); err != nil {
-			return Result{}, mapYAMLError(err, scan.yamlStartLine)
+			return Result{}, mapYAMLError(err)
 		}
 		fm = v
 	}
@@ -300,7 +281,7 @@ func Parse(src []byte) (Result, error) {
 // region; we add (yamlStartLine - 1) to translate to source coordinates.
 // yaml.v3 carries no column info, so Col falls back to 1 per CONTEXT.md
 // "Error format" (round unknown column up to 1, never 0).
-func mapYAMLError(err error, yamlStartLine int) error {
+func mapYAMLError(err error) error {
 	srcLine := yamlStartLine
 	var cleanMsg string
 
