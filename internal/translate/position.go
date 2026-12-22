@@ -52,9 +52,6 @@ func (pt *positionTracker) position(startOff, endOff int) *Position {
 // source. `column` counts UTF-8 code points (NOT bytes) since the start of
 // the line. Offsets past the end of source clamp to the last position.
 func (pt *positionTracker) point(offset int) Point {
-	if offset < 0 {
-		offset = 0
-	}
 	if offset > len(pt.src) {
 		offset = len(pt.src)
 	}
