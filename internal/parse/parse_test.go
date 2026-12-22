@@ -274,3 +274,84 @@ func TestParseClosedFenceScalarFrontmatter(t *testing.T) {
 		})
 	}
 }
+
+// TestParseBacktickAfterTabInBlockquote holds a document that goldmark
+// v1.8.2's fenced-code parser panicked on: the quote's tab leaves the run of
+// backticks behind an indent, and it is too short to open a fence.
+func TestParseBacktickAfterTabInBlockquote(t *testing.T) {
+	src := []byte("> \t`")
+	r, err := Parse(src)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	quote, ok := r.Doc.FirstChild().(*ast.Blockquote)
+	if !ok {
+		t.Fatalf("first child: got %T, want *ast.Blockquote", r.Doc.FirstChild())
+	}
+	para, ok := quote.FirstChild().(*ast.Paragraph)
+	if !ok {
+		t.Fatalf("quote's child: got %T, want *ast.Paragraph", quote.FirstChild())
+	}
+	if got := string(para.Lines().Value(src)); got != "`" {
+		t.Errorf("paragraph: got %q, want %q", got, "`")
+	}
+}
+
+// TestParseMathBlockOpenedBeforePreviousCloses holds a document that
+// goldmark-mathjax panicked on: the `$$` line outside the list item opens a
+// block while the item's is still open, so the first's Close comes between
+// the second's Open and its Continue.
+func TestParseMathBlockOpenedBeforePreviousCloses(t *testing.T) {
+	src := []byte("1. $$x\n$$a\nb")
+	r, err := Parse(src)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	list := r.Doc.FirstChild()
+	if _, ok := list.FirstChild().FirstChild().(*mathjax.MathBlock); !ok {
+		t.Errorf("list item's child: got %T, want *mathjax.MathBlock", list.FirstChild().FirstChild())
+	}
+	second, ok := list.NextSibling().(*mathjax.MathBlock)
+	if !ok {
+		t.Fatalf("after the list: got %T, want *mathjax.MathBlock", list.NextSibling())
+	}
+	if got := string(second.Lines().Value(src)); got != "b" {
+		t.Errorf("second block's lines: got %q, want %q", got, "b")
+	}
+}
+
+// TestParseMathBlockLinesAfterTabInBlockquote holds math blocks whose lines
+// start with a quote's tab, which goldmark hands on as padding. The library
+// counts padding as source bytes: it panicked, lost text, or opened a second
+// block at the closing fence.
+func TestParseMathBlockLinesAfterTabInBlockquote(t *testing.T) {
+	for _, tc := range []struct{ src, want string }{
+		{">  $$\n> \t", ""},
+		{">   $$\n>\t\n", "\n"},
+		{">\t$$\n>\tx\n>\t$$\n", "x\n"},
+		{"> $$\n>\tx\n> $$\n", "x\n"},
+	} {
+		r, err := Parse([]byte(tc.src))
+		if err != nil {
+			t.Fatalf("%q: Parse: %v", tc.src, err)
+		}
+		quote := r.Doc.FirstChild()
+		math, ok := quote.FirstChild().(*mathjax.MathBlock)
+		if !ok || quote.ChildCount() != 1 {
+			t.Errorf("%q: quote holds %d children, first %T; want one *mathjax.MathBlock", tc.src, quote.ChildCount(), quote.FirstChild())
+			continue
+		}
+		got := ""
+		for i := 0; i < math.Lines().Len(); i++ {
+			seg := math.Lines().At(i)
+			if seg.Start > seg.Stop {
+				t.Errorf("%q: line %d is [%d, %d)", tc.src, i, seg.Start, seg.Stop)
+				continue
+			}
+			got += tc.src[seg.Start:seg.Stop]
+		}
+		if got != tc.want {
+			t.Errorf("%q: lines %q, want %q", tc.src, got, tc.want)
+		}
+	}
+}
