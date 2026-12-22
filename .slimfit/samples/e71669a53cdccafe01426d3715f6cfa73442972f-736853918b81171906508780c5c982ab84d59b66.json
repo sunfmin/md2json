@@ -1,0 +1,34 @@
+{
+  "tip": "e71669a53cdccafe01426d3715f6cfa73442972f",
+  "from": "736853918b81171906508780c5c982ab84d59b66",
+  "pool": 15,
+  "drawn": {
+    "go": [
+      {
+        "name": "internal/parse/math.go:63:11: replace == with != in mathBlockParser.Continue",
+        "outcome": "killed",
+        "at": "4:11"
+      },
+      {
+        "name": "internal/translate/translate.go:1154:31: replace + with - in translateFootnoteLink",
+        "outcome": "unviable",
+        "at": "10:31"
+      },
+      {
+        "name": "internal/translate/translate.go:1378:13: replace < with >= in lineEndOffset",
+        "outcome": "killed",
+        "at": "2:13"
+      },
+      {
+        "name": "internal/translate/translate.go:1378:39: replace != with == in lineEndOffset",
+        "outcome": "killed",
+        "at": "2:39"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:181:7: replace -- with ++ in demoteUnclosedDisplayMath",
+        "outcome": "killed",
+        "at": "18:7"
+      }
+    ]
+  }
+}

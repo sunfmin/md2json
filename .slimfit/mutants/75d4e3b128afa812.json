@@ -1,0 +1,41 @@
+{
+  "tree": "e71669a53cdccafe01426d3715f6cfa73442972f+43bab13ddecb2774",
+  "picker": "codex:01a29ffe-856e-7ef2-9561-dbfe26207552:default",
+  "author": "claude-code:bce7e64d-5b36-5bb4-8e19-d2cc86aa3ead:opus",
+  "picks": {
+    "go": [
+      {
+        "name": "internal/parse/math.go:44:37: replace - with + in mathBlockParser.Open",
+        "why": "Checks that virtual tab padding is removed from the opening source offset before translation uses it to recover the fence.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "internal/parse/math.go:70:44: replace - with + in mathBlockParser.Continue",
+        "why": "Checks that padding correction preserves body bytes independently of the opening fence position.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "internal/translate/translate.go:1152:8: replace ++ with -- in translateFootnoteLink",
+        "why": "Only the exclamation-prefixed reference exercises the adjustment that excludes punctuation from the reference span.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "internal/translate/translate.go:1378:13: replace < with <= in lineEndOffset",
+        "why": "Checks the shared line scanner stops safely at EOF when an opening fence or thematic break lacks a final newline.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:180:10: replace > with >= in demoteUnclosedDisplayMath",
+        "why": "An empty body segment could make newline trimming inspect the preceding byte, a boundary the translation cases do not explicitly exercise.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 100
+}

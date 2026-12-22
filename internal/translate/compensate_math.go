@@ -175,12 +175,9 @@ func demoteUnclosedDisplayMath(m *parse.MathBlock, src []byte, pt *positionTrack
 	children := []*Node{text(start, end)}
 	lines := m.Lines()
 	for i := 0; i < lines.Len(); i++ {
-		seg := lines.At(i)
-		end = seg.Stop
-		if end > seg.Start && src[end-1] == '\n' {
-			end--
-		}
-		children = append(children, text(seg.Start, end))
+		bodyStart := lines.At(i).Start
+		end = lineEndOffset(src, bodyStart)
+		children = append(children, text(bodyStart, end))
 	}
 	return &Node{
 		Type:     "paragraph",

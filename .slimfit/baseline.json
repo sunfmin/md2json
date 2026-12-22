@@ -1,12 +1,12 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2140,
-      "test_lines": 3198,
-      "tests": 79,
+      "prod_lines": 2132,
+      "test_lines": 3323,
+      "tests": 83,
       "failures": 0,
       "test_seconds": 7.498,
-      "covered_lines": 1045,
+      "covered_lines": 1030,
       "uncovered_lines": 38
     }
   },
@@ -140,12 +140,6 @@
     },
     {
       "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/parse::TestParseUnclosedAndClosedDisplayMathHaveIdenticalLinesLastStop",
-      "hash": "531d15d1a98a14ba",
-      "reason": "asserts the library premise of ADR-0004 Decision 5 (same Lines().Last().Stop closed and unclosed); the translate test asserts only the emitted math node"
-    },
-    {
-      "suite": "go",
       "test": "github.com/sunfmin/md2json::TestGoInstallProducesBinaryPassingShipCriterion",
       "kind": "slow-test",
       "hash": "a2d3a44d30d97484",
@@ -222,20 +216,12 @@
       "end": 90,
       "hash": "6474f5f25e147398",
       "reason": "json.Indent fails only on invalid JSON, and its input is writeNode's own output, always valid: no input through Write reaches the error return, so no test can assert it; the check stays so a writeNode bug errors instead of emitting garbage"
-    },
-    {
-      "suite": "go",
-      "file": "internal/parse/parse.go",
-      "start": 323,
-      "end": 324,
-      "hash": "c87376ca323fff97",
-      "reason": "yaml.v3 v3.0.1 (go.mod) writes every TypeError entry as 'line N: ...', so the regex always matches and no input through Parse reaches this fallback; it stays so an entry without a line is kept in the message, not dropped, if yaml.v3 changes"
     }
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 38,
-      "test_seconds": 8.619
+      "uncovered_lines": 37,
+      "test_seconds": 8.672
     }
   }
 }
