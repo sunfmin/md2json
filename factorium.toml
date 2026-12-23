@@ -9,13 +9,15 @@ fast_limit = 600
 # either side and run it again.
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 
-# A release is its tag: `packaging/release.sh cut` pushes it, waits for
-# .github/workflows/release.yml to build the binaries, publish the GitHub
-# Release and push the formula to sunfmin/homebrew-tap, then checks the tap
-# carries the version (docs/adr/0003-release-pipeline.md). The script waits
-# at most 1500s; the limit leaves room for the tag and the checks.
+# A release is its tag (docs/adr/0003-release-pipeline.md). The step builds
+# and smoke-tests darwin/arm64 here; `wait`, outside the heavy queue, pushes
+# the tag, waits for .github/workflows/release.yml to build the binaries,
+# publish the GitHub Release and push the formula to sunfmin/homebrew-tap,
+# then checks the tap carries the version. The script waits at most 1500s;
+# the limit leaves room for the tag and the checks.
 [cut]
-steps = ["packaging/release.sh cut $FACTORIUM_VERSION"]
+steps = ["packaging/release.sh prepare $FACTORIUM_VERSION"]
+wait = "packaging/release.sh wait $FACTORIUM_VERSION"
 formula = "sunfmin/tap/md2json"
 limit = 1800
 

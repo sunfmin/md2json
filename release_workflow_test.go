@@ -2,8 +2,8 @@ package main_test
 
 // S13 release-pipeline acceptance tests. These tests are STRUCTURAL ASSERTIONS
 // against the YAML at .github/workflows/release.yml — they parse the YAML and
-// check the matrix, the trigger, the static-link flags, the SHA256SUMS step,
-// and the smoke step are all present and shaped as the issue's acceptance
+// check the matrix, the trigger, the runners, the SHA256SUMS step, and the
+// build and smoke steps are all present and shaped as the issue's acceptance
 // criteria require. The tests do NOT trigger an actual GitHub Actions run;
 // they pin the workflow's static contract so a reviewer (human or test) can
 // verify acceptance from the YAML alone.
@@ -11,6 +11,7 @@ package main_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -237,7 +238,7 @@ func findBuildMatrixInclude(t *testing.T, doc map[any]any) []any {
 }
 
 // buildJobSteps returns the build job's `steps` list. Shared by every step-
-// shaped assertion (static-link, smoke-test) so the lookup path lives once.
+// shaped assertion (asset names, build and smoke) so the lookup path lives once.
 func buildJobSteps(t *testing.T, doc map[any]any) []any {
 	t.Helper()
 	jobsNode, _ := mapVal(doc, "jobs")
@@ -253,68 +254,6 @@ func buildJobSteps(t *testing.T, doc map[any]any) []any {
 		t.Fatalf("`jobs.build.steps` is %T, expected a list", stepsNode)
 	}
 	return steps
-}
-
-// TestReleaseWorkflowBuildIsStaticallyLinked pins acceptance criterion #3:
-// the build step compiles with `CGO_ENABLED=0` and `-trimpath`, and stamps
-// the version via ldflags so the published binary's `-V` output reflects the
-// tag (criterion #1 cross-reference). `CGO_ENABLED=0` + a pure-Go dependency
-// graph is the standard recipe for a statically-linked Go binary; ADR-0003
-// pins the rationale.
-func TestReleaseWorkflowBuildIsStaticallyLinked(t *testing.T) {
-	doc := loadWorkflow(t)
-	steps := buildJobSteps(t, doc)
-
-	foundCGO := false
-	foundTrimpath := false
-	foundLdflagsVersion := false
-	for _, raw := range steps {
-		step, ok := asMap(raw)
-		if !ok {
-			continue
-		}
-		// CGO_ENABLED=0 can live on the step's `env:` block OR be inlined in
-		// the `run:` command. Accept either.
-		if envNodeRaw, ok := step["env"]; ok {
-			if envNode, ok := asMap(envNodeRaw); ok {
-				if v, ok := envNode["CGO_ENABLED"]; ok {
-					switch tv := v.(type) {
-					case int:
-						if tv == 0 {
-							foundCGO = true
-						}
-					case string:
-						if tv == "0" {
-							foundCGO = true
-						}
-					}
-				}
-			}
-		}
-		if runNode, ok := step["run"].(string); ok {
-			if strings.Contains(runNode, "CGO_ENABLED=0") {
-				foundCGO = true
-			}
-			if strings.Contains(runNode, "-trimpath") {
-				foundTrimpath = true
-			}
-			// ldflags must stamp the cli.Version package var; the test does
-			// not pin the exact env-var spelling (`$TAG` vs `${GITHUB_REF_NAME}`),
-			// only the substitution target.
-			if strings.Contains(runNode, "github.com/sunfmin/md2json/internal/cli.Version=") {
-				foundLdflagsVersion = true
-			}
-		}
-	}
-	if !foundCGO {
-		t.Errorf("build job does not set CGO_ENABLED=0; criterion #3 requires statically-linked binaries")
-	}
-	if !foundTrimpath {
-		t.Errorf("build job does not pass -trimpath to `go build`; ADR-0003 pins -trimpath for reproducible builds")
-	}
-	if !foundLdflagsVersion {
-		t.Errorf("build job does not stamp cli.Version via -ldflags; criterion #1 (published binary's -V reflects the tag) requires it")
-	}
 }
 
 // TestReleaseWorkflowProducesUnambiguousAssetFilenames pins the second half
@@ -407,60 +346,50 @@ func TestReleaseWorkflowPublishesSHA256SUMS(t *testing.T) {
 	}
 }
 
-// TestReleaseWorkflowSmokeTestRunsShipCriterion pins acceptance criterion
-// #5: the workflow runs the v1 ship-criterion fixture against the freshly-
-// built binary on at least linux/amd64 and darwin/arm64, and fails the
-// workflow if the comparison fails.
-//
-// The check looks for a step whose `run:` invokes the just-built binary
-// with `--no-position` on empty stdin and diffs the output against the
-// v1 ship-criterion envelope. The step must be gated on (or otherwise apply
-// to) linux/amd64 and darwin/arm64 — the two matrix entries whose runners
-// can actually exec a native binary in this matrix (ubuntu-latest and
-// macos-15 respectively).
-func TestReleaseWorkflowSmokeTestRunsShipCriterion(t *testing.T) {
+// TestReleaseWorkflowBuildsAndSmokesByTheScript pins that the build job makes
+// each binary with `release.sh build`, for its own matrix entry and under its
+// asset name, and passes linux/amd64's through `release.sh smoke` before it is
+// uploaded. What the two do is release_script_test.go's.
+func TestReleaseWorkflowBuildsAndSmokesByTheScript(t *testing.T) {
 	doc := loadWorkflow(t)
-	steps := buildJobSteps(t, doc)
-	var smokeRun string
-	for _, raw := range steps {
-		step, ok := asMap(raw)
-		if !ok {
-			continue
-		}
-		runNode, _ := step["run"].(string)
-		if strings.Contains(runNode, "--no-position") &&
-			strings.Contains(runNode, v1ShipCriterionEnvelope) {
-			smokeRun = runNode
-			break
+	jobs, _ := asMap(doc["jobs"])
+	build, _ := asMap(jobs["build"])
+	env, _ := asMap(build["env"])
+	if got, want := env["ASSET_NAME"], "md2json-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"; got != want {
+		t.Errorf("ASSET_NAME is %v, want %s", got, want)
+	}
+	var did []string
+	for _, raw := range buildJobSteps(t, doc) {
+		step, _ := asMap(raw)
+		with, _ := asMap(step["with"])
+		for _, v := range []any{step["if"], step["run"], with["path"]} {
+			if v != nil {
+				did = append(did, v.(string))
+			}
 		}
 	}
-	if smokeRun == "" {
-		t.Fatalf("no smoke-test step found that runs the v1 ship-criterion (`--no-position` on empty stdin) against the built binary; criterion #5 requires this")
+	want := []string{
+		`packaging/release.sh build "${GITHUB_REF_NAME}" "${{ matrix.goos }}" "${{ matrix.goarch }}" "${ASSET_NAME}"`,
+		"matrix.goos == 'linux' && matrix.goarch == 'amd64'",
+		`packaging/release.sh smoke "./${ASSET_NAME}"`,
+		"${{ env.ASSET_NAME }}",
 	}
-	// Sanity: the step must actually compare and fail on mismatch. A bare
-	// invocation without `diff` or a comparison would silently pass even if
-	// the binary produced the wrong envelope. We require a `diff` against
-	// the expected output OR a shell `[ ... = ... ]` test.
-	if !(strings.Contains(smokeRun, "diff") || strings.Contains(smokeRun, "[ \"")) {
-		t.Errorf("smoke-test step runs the binary but does not diff/compare against the expected envelope; criterion #5 requires the workflow to fail on mismatch.\nstep:\n%s", smokeRun)
+	if !slices.Equal(did, want) {
+		t.Errorf("the build job's steps do\n%s\nwant\n%s", strings.Join(did, "\n"), strings.Join(want, "\n"))
 	}
 }
 
-// TestReleaseWorkflowBuildChecksArtifactArch pins that each build reads the
-// GOARCH back out of the binary it just built and fails on a mismatch: a
-// darwin/amd64 binary is cross-compiled on an arm64 macOS runner (ADR-0003),
-// so the runner's own architecture says nothing about the artifact's.
-func TestReleaseWorkflowBuildChecksArtifactArch(t *testing.T) {
-	doc := loadWorkflow(t)
-	for _, raw := range buildJobSteps(t, doc) {
-		step, ok := asMap(raw)
-		if !ok {
-			continue
-		}
-		runNode, _ := step["run"].(string)
-		if strings.Contains(runNode, "go version -m") && strings.Contains(runNode, "GOARCH=${GOARCH}") {
-			return
+// TestReleaseWorkflowNeedsNoMacRunner pins every job to ubuntu-latest: a
+// release never waits for one of GitHub's scarce macOS runners (ADR-0003).
+func TestReleaseWorkflowNeedsNoMacRunner(t *testing.T) {
+	jobs, _ := asMap(loadWorkflow(t)["jobs"])
+	if len(jobs) == 0 {
+		t.Fatal("workflow has no jobs")
+	}
+	for name, raw := range jobs {
+		job, _ := asMap(raw)
+		if job["runs-on"] != "ubuntu-latest" {
+			t.Errorf("job %v runs on %v, want ubuntu-latest", name, job["runs-on"])
 		}
 	}
-	t.Errorf("no build step reads the built binary's GOARCH back (`go version -m` against `GOARCH=${GOARCH}`); an artifact could ship for the runner's architecture instead of its matrix entry's")
 }

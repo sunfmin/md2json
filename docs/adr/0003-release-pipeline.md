@@ -18,21 +18,21 @@ v1 installs two ways: `go install github.com/sunfmin/md2json@latest`, and static
 
 4. **`shasum -a 256`** writes `SHA256SUMS`: it exists on both Ubuntu and macOS runners, `sha256sum` only on Linux.
 
-5. **Smoke: the v1 ship criterion on linux/amd64 and darwin/arm64**, the targets a hosted runner can run; linux/arm64 and windows wait for a real report.
+5. **Smoke: the v1 ship criterion on linux/amd64 in the workflow, and on darwin/arm64 on the Mac that cuts, before the tag is pushed**; off an arm64 Mac the cut says it skipped it. linux/arm64 and windows wait for a real report.
 
 6. **Assets are named `md2json-<goos>-<goarch>[.exe]`**, `.exe` only on Windows.
 
-7. **Runners**: `ubuntu-latest` for linux, windows, checksums and publish; `macos-15` for darwin, running the arm64 binary and checking the amd64 one's GOARCH.
+7. **Runners: `ubuntu-latest` for every job.** macOS runners are scarce: a release was cancelled after 15 minutes in their queue, and point 1 needs none. Every build checks its binary's GOARCH; Go's linker signs darwin/arm64 ad hoc on any host.
 
 8. **The Homebrew formula is rendered by `packaging/release.sh`, the one place its text, desc among it, is written from.** The workflow's `bump-homebrew` job pushes `release.sh formula <tag> SHA256SUMS` to `sunfmin/homebrew-tap`; `release.sh dry-run [<desc>]` renders it without a release.
 
    The script refuses a desc that is empty, over Homebrew's 80 characters, starts with the tool's name, says `binary` or `parses a command`, or ends with a period. It never marks the formula `# audience: agent`: the repo holds no agent skill.
 
-   factorium cuts the repo (`[cut]` in `factorium.toml`): `release.sh cut <vX.Y.Z>` pushes the tag, waits for the workflow's run and checks the tap has the version.
+   factorium cuts the repo (`[cut]` in `factorium.toml`): `release.sh prepare` runs point 5's smoke; `release.sh wait`, outside the heavy queue, pushes the tag, waits for the run that push made, never one listed before it, and checks the tap has the version.
 
 ## Consequences
 
-- **Positive.** `-V`, the release name and the tag are one string, because the workflow is the only thing that stamps `cli.Version`; `go install` users see `dev`.
+- **Positive.** `-V`, the release name and the tag are one string, because `release.sh build` is the only thing that stamps `cli.Version`; `go install` users see `dev`.
 - **Negative.** linux/arm64 and windows are never run before a user runs them; pure-Go cross-compiles and the linux/amd64 tests stand in.
 - **Negative.** Two runs of one tag may differ in build ID.
 

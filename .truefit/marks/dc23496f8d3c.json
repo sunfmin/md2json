@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Every build checks its binary's GOARCH; Go's linker signs darwin/arm64 ad hoc on any host.",
+  "source": "docs/adr/0003-release-pipeline.md:25"
+}

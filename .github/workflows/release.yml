@@ -3,18 +3,14 @@
 # Triggered by a tag matching `v*`. Cross-compiles a statically-linked binary
 # for each of the five platforms pinned by the PRD's Distribution entry
 # (CONTEXT.md "Distribution" / PRD US 32): darwin/amd64, darwin/arm64,
-# linux/amd64, linux/arm64, windows/amd64. The build is `CGO_ENABLED=0`
-# with `-trimpath` and an ldflags stamp into
-# `github.com/sunfmin/md2json/internal/cli.Version` so the published
-# binary's `-V` output matches the Release tag.
+# linux/amd64, linux/arm64, windows/amd64. `packaging/release.sh build` is
+# the one place a release binary is built from: static, the tag stamped into
+# `-V`, its GOARCH read back.
 #
-# Smoke test (acceptance criterion #5): linux/amd64 and darwin/arm64 matrix
-# entries run the v1 ship-criterion fixture against their freshly-built
-# binary before the release publishes. Cross-compiled targets (linux/arm64,
-# windows/amd64, darwin/amd64) are not smoke-tested in CI; the cross-compile
-# itself is the artifact check, and every build reads its binary's GOARCH
-# back. Both darwin entries run on macos-15 (arm64); darwin/amd64 is
-# cross-compiled there.
+# Smoke test (acceptance criterion #5): linux/amd64, the one target an
+# ubuntu runner can run, passes the v1 ship criterion before the release
+# publishes. darwin/arm64 passes it on the Mac that cuts, before the tag is
+# pushed (`packaging/release.sh prepare`), so no job needs a macOS runner.
 #
 # Checksum job (acceptance criterion #4): downloads every uploaded binary
 # artifact, runs `shasum -a 256` to produce `SHA256SUMS`, and attaches the
@@ -38,40 +34,28 @@ permissions:
 jobs:
   build:
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - goos: linux
             goarch: amd64
-            runner: ubuntu-latest
             ext: ""
-            smoke: true
           - goos: linux
             goarch: arm64
-            runner: ubuntu-latest
             ext: ""
-            smoke: false
           - goos: darwin
             goarch: amd64
-            runner: macos-15
             ext: ""
-            smoke: false
           - goos: darwin
             goarch: arm64
-            runner: macos-15
             ext: ""
-            smoke: true
           - goos: windows
             goarch: amd64
-            runner: ubuntu-latest
             ext: ".exe"
-            smoke: false
     env:
-      CGO_ENABLED: 0
-      GOOS: ${{ matrix.goos }}
-      GOARCH: ${{ matrix.goarch }}
+      ASSET_NAME: md2json-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -82,51 +66,17 @@ jobs:
           go-version-file: go.mod
 
       - name: Build statically-linked binary
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          OUT="md2json-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
-          # CGO_ENABLED=0 is set in the job env block; reaffirming via the
-          # command makes the static-link contract visible to a reader of
-          # the step alone. -trimpath strips host paths from the binary for
-          # reproducible builds; ldflags stamp the cli.Version package var
-          # so the published binary's `-V` matches the Release tag.
-          CGO_ENABLED=0 go build \
-            -trimpath \
-            -ldflags="-s -w -X github.com/sunfmin/md2json/internal/cli.Version=${TAG}" \
-            -o "${OUT}" \
-            .
-          ls -la "${OUT}"
-          file "${OUT}" || true
-          # darwin/amd64 is cross-compiled on an arm64 runner: read the
-          # binary's own GOARCH back so no artifact ships for the wrong arch.
-          go version -m "${OUT}" | grep -qx "[[:space:]]*build[[:space:]]*GOARCH=${GOARCH}" \
-            || { echo "${OUT} is not built for GOARCH=${GOARCH}:" >&2; go version -m "${OUT}" >&2; exit 1; }
-          echo "ASSET_NAME=${OUT}" >> "$GITHUB_ENV"
+        run: packaging/release.sh build "${GITHUB_REF_NAME}" "${{ matrix.goos }}" "${{ matrix.goarch }}" "${ASSET_NAME}"
 
       - name: Smoke test (v1 ship criterion)
-        if: matrix.smoke
-        run: |
-          # Acceptance criterion #5: run the v1 ship-criterion fixture
-          # against the freshly-built binary. The published artifact must
-          # produce the exact empty-document envelope on `--no-position`
-          # over empty stdin; mismatch fails the workflow.
-          GOT="$(printf '' | "./${ASSET_NAME}" --no-position)"
-          WANT='{"frontmatter":null,"ast":{"type":"root","children":[]}}'
-          if [ "$GOT" != "$WANT" ]; then
-            echo "v1 ship-criterion smoke test failed" >&2
-            echo "got:  $GOT" >&2
-            echo "want: $WANT" >&2
-            exit 1
-          fi
-          # Belt-and-braces: a `diff` comparison so the criterion-violating
-          # case is also visible as a structured diff in CI logs.
-          diff <(printf '%s' "$GOT") <(printf '%s' "$WANT")
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: packaging/release.sh smoke "./${ASSET_NAME}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
           name: md2json-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: md2json-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}
+          path: ${{ env.ASSET_NAME }}
           if-no-files-found: error
 
   checksums:

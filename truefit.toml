@@ -1,6 +1,7 @@
 # What truefit holds this repo to (`truefit --help`): the promises its
-# decisions make, each tied to the test that keeps it. md2json drives no
-# other program, so it has no stand-in.
+# decisions make, each tied to the test that keeps it, and the stand-in of
+# gh its cut is tested with (packaging/release.sh; md2json itself drives no
+# other program).
 [promises]
 sources = ["docs/adr/*.md"]
 tests = "go test -list . ./..."
@@ -43,9 +44,9 @@ check = ["test TestReleaseDryRunRefusesBadDesc, TestReleaseDryRunRendersFormulaW
 
 [[promise]]
 name = "version-from-tag"
-says = "the workflow is the only thing that stamps `cli.Version`"
+says = "`release.sh build` is the only thing that stamps `cli.Version`"
 source = "docs/adr/0003-release-pipeline.md:35"
-check = ["test TestReleaseWorkflowBuildIsStaticallyLinked, TestVersionFlagUsesBuildStampedVariable"]
+check = ["test TestReleaseBuild, TestVersionFlagUsesBuildStampedVariable"]
 
 [[promise]]
 name = "currency-rule-demote"
@@ -75,7 +76,7 @@ check = ["test TestInvalidUTF8StdinHardErrors"]
 name = "static-binary"
 says = "Every dependency is pure Go, so the internal linker gives a static binary"
 source = "docs/adr/0003-release-pipeline.md:13"
-check = ["test TestReleaseWorkflowBuildIsStaticallyLinked"]
+check = ["test TestReleaseBuild"]
 
 [[promise]]
 name = "sha256sums"
@@ -88,3 +89,60 @@ name = "asset-names"
 says = "**Assets are named `md2json-<goos>-<goarch>[.exe]`**"
 source = "docs/adr/0003-release-pipeline.md:23"
 check = ["test TestReleaseWorkflowProducesUnambiguousAssetFilenames"]
+
+[[promise]]
+name = "smoke-before-tag"
+says = "on darwin/arm64 on the Mac that cuts, before the tag is pushed"
+source = "docs/adr/0003-release-pipeline.md:21"
+check = ["test TestCutSmokeTestsBeforeTheTag"]
+
+[[promise]]
+name = "no-macos-runner"
+says = "**Runners: `ubuntu-latest` for every job.**"
+source = "docs/adr/0003-release-pipeline.md:25"
+check = ["test TestReleaseWorkflowNeedsNoMacRunner"]
+
+[[promise]]
+name = "cut-reads-its-own-run"
+says = "waits for the run that push made, never one listed before it"
+source = "docs/adr/0003-release-pipeline.md:31"
+check = ["test TestCutWaitsForTheRunItsPushMade, TestCutNeverTakesAnOlderRunForItsOwn"]
+
+[[promise]]
+name = "build-checks-goarch"
+says = "Every build checks its binary's GOARCH"
+source = "docs/adr/0003-release-pipeline.md:25"
+check = ["test TestReleaseBuildChecksArch"]
+
+# gh as the cut calls it: the cases ask of the repo's own past release, which
+# no longer changes.
+[[standin]]
+name = "gh"
+run = ["tests/standins/gh"]
+real = ["gh"]
+needs = "gh signed in to github.com"
+ready = ["gh", "auth", "status"]
+version = ["gh", "--version"]
+inputs = ["testdata/gh/*"]
+faults = ["not-found"]
+fault_env = "GH_FAULT"
+
+[[standin.case]]
+name = "newest-run"
+dir = "testdata/gh"
+args = ["run", "list", "-R", "sunfmin/md2json", "--workflow", "release.yml", "--limit", "30", "--json", "databaseId,headBranch,headSha", "--jq", '[.[] | select(.headBranch == "v0.2.5" and .headSha == "736853918b81171906508780c5c982ab84d59b66" and .databaseId > 0) | .databaseId] | max // 0']
+
+[[standin.case]]
+name = "no-newer-run"
+dir = "testdata/gh"
+args = ["run", "list", "-R", "sunfmin/md2json", "--workflow", "release.yml", "--limit", "30", "--json", "databaseId,headBranch,headSha", "--jq", '[.[] | select(.headBranch == "v0.2.5" and .databaseId > 50681420742) | .databaseId] | max // empty']
+
+[[standin.case]]
+name = "run-ended"
+dir = "testdata/gh"
+args = ["run", "view", "50681420742", "-R", "sunfmin/md2json", "--json", "status,conclusion", "--jq", 'select(.status == "completed") | .conclusion']
+
+[[standin.case]]
+name = "no-such-formula"
+fault = "not-found"
+args = ["api", "repos/sunfmin/homebrew-tap/contents/Formula/no-such-formula.rb", "-H", "Accept: application/vnd.github.raw"]

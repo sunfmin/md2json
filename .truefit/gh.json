@@ -1,0 +1,18 @@
+{
+  "by": "truefit 0.1.56",
+  "cases": {
+    "newest-run": "agree",
+    "no-newer-run": "agree",
+    "no-such-formula": "agree",
+    "run-ended": "agree"
+  },
+  "date": "2026-12-23",
+  "digest": "9954b670e8d4db824ac6ae19c613904f9cd3b793b473a05aa35a63a45cc6caaf",
+  "inputs": {
+    "testdata/gh/runs.1.json": "949fc030b85b320b3f290b1de411ff59520bfeae5041f479f8158494114df125",
+    "tests/standins/gh": "07b74bee8f0fe1e6168aeecba7f365b4e86ef81d40a1512d74f77ff3d72c8d6e",
+    "truefit.toml [[standin]]": "7c0a16370887d91e9ed5601fbac1297ed391ea5b6a91ff7ea5c98add40e2858e"
+  },
+  "target": null,
+  "version": "gh version 2.108.0 (2026-12-16)"
+}

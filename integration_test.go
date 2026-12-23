@@ -30,13 +30,9 @@ var binaryPath string
 
 // v1ShipCriterionEnvelope is the canonical stdout for the **v1 ship criterion**
 // (CONTEXT.md): `md2json --no-position < empty.md` emits exactly this single
-// JSON document and exits 0. Pinned as a file-scope constant so the two tests
-// that consume it (`TestGoInstallProducesBinaryPassingShipCriterion` here and
-// `TestReleaseWorkflowSmokeTestRunsShipCriterion` in release_workflow_test.go)
-// share one source of truth, and a reader who greps the glossary term lands
-// on this name. The third instance (the `diff` inside .github/workflows/
-// release.yml) is intrinsically out-of-language but is anchored to this name
-// for cross-reference.
+// JSON document and exits 0. The tests share it, and those of the cut
+// (release_script_test.go) hold the copy in packaging/release.sh's `smoke` to
+// it.
 const v1ShipCriterionEnvelope = `{"frontmatter":null,"ast":{"type":"root","children":[]}}`
 
 func TestMain(m *testing.M) {
