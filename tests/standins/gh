@@ -1,0 +1,44 @@
+#!/bin/sh
+# A stand-in for gh, as packaging/release.sh calls it (truefit.toml's
+# [[standin]] gh ties it to the real one). What GitHub holds is in $GH_STATE,
+# by default the directory it runs in:
+#
+#   runs.1.json, runs.2.json, ...  the runs `run list` answers, one file a
+#                                  call, the last again once they run out;
+#                                  `run view` reads the file last listed
+#   listed                         how many times `run list` was called
+#   formula.rb                     what `api` answers
+#
+# GH_FAULT=not-found: every call answers as for something GitHub lacks.
+set -eu
+state=${GH_STATE:-.}
+call="$1 ${2:-}"
+if [ "${GH_FAULT:-}" = not-found ]; then
+    [ "$1" != api ] || printf '%s' '{"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}'
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
+fi
+[ "$1" != api ] || exec cat "$state/formula.rb"
+shift 2
+id=
+case "${1:-}" in [0-9]*) id=$1 ;; esac
+while [ $# -gt 0 ]; do
+    [ "$1" != --jq ] || query=$2
+    shift
+done
+n=$(cat "$state/listed" 2>/dev/null || echo 0)
+case "$call" in
+"run list")
+    n=$((n + 1))
+    echo "$n" >"$state/listed"
+    pick=.
+    ;;
+"run view") pick=".[] | select(.databaseId == $id)" ;;
+*)
+    echo "gh stand-in: no answer for: $call" >&2
+    exit 2
+    ;;
+esac
+[ "$n" -gt 0 ] || n=1
+while [ ! -e "$state/runs.$n.json" ]; do n=$((n - 1)); done
+jq -c "$pick" "$state/runs.$n.json" | jq -r "$query"

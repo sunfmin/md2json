@@ -13,13 +13,29 @@
 #                         the formula for v0.0.0 with made-up sums, on
 #                         stdout, with <desc> in place of the repo's when
 #                         given: what a release would refuse, it refuses
+#   release.sh build <vX.Y.Z> <goos> <goarch> <out>
+#                         the static binary of the release for one platform,
+#                         refused when it is not of that GOARCH; what the
+#                         workflow builds each of the five with
+#   release.sh smoke <binary>
+#                         runs the v1 ship criterion on the binary
+#   release.sh prepare <vX.Y.Z>
+#                         factorium.toml's cut step: the dry run, then
+#                         darwin/arm64 built and smoke-tested here, as no
+#                         runner of the workflow can run it; on a host that
+#                         is no arm64 Mac, it says that it skipped that
+#   release.sh wait <vX.Y.Z>
+#                         factorium.toml's cut wait: the tag pushed to origin
+#                         at HEAD, the release workflow's run which that push
+#                         made waited for, never one listed before it
+#                         (RELEASE_WAIT_LIMIT seconds, default 1500;
+#                         RELEASE_POLL between polls, default 15), then the
+#                         tap checked to carry the version. With the tag
+#                         already there at HEAD, its newest run is waited
+#                         for. One that fails takes away the tag it pushed;
+#                         one stopped by TERM leaves it to its run
 #   release.sh cut <vX.Y.Z>
-#                         factorium.toml's cut step: the dry run, the tag
-#                         pushed to origin at HEAD, the release workflow's
-#                         run on it waited for (RELEASE_WAIT_LIMIT seconds,
-#                         default 1500; RELEASE_POLL between polls, default
-#                         15), then the tap checked to carry the version. A
-#                         cut that fails takes away the tag it pushed
+#                         prepare, then wait: a cut by hand
 #
 # A desc is refused, naming the rule, when it is empty, longer than 80
 # characters (Homebrew's cap), starts with the tool's name, says `binary` or
@@ -35,7 +51,7 @@ TAP=sunfmin/homebrew-tap
 DESC="Converts Markdown (CommonMark + GFM) to an mdast-style JSON tree"
 
 usage() {
-    echo "usage: release.sh formula <vX.Y.Z> <SHA256SUMS> | dry-run [<desc>] | cut <vX.Y.Z>" >&2
+    echo "usage: release.sh formula <vX.Y.Z> <SHA256SUMS> | dry-run [<desc>] | build <vX.Y.Z> <goos> <goarch> <out> | smoke <binary> | prepare|wait|cut <vX.Y.Z>" >&2
     exit 2
 }
 
@@ -125,32 +141,82 @@ dry_run() {
     formula "$1" v0.0.0 "$sums"
 }
 
-# gh_wait <what> <command>: runs <command> until it prints something, within
-# the cut's limit; prints it.
+# build <vX.Y.Z> <goos> <goarch> <out>
+build() {
+    CGO_ENABLED=0 GOOS=$2 GOARCH=$3 go build -trimpath \
+        -ldflags="-s -w -X github.com/$REPO/internal/cli.Version=$1" -o "$4" .
+    # The host's architecture says nothing of the binary's: read it back.
+    go version -m "$4" | grep -qx "[[:space:]]*build[[:space:]]*GOARCH=$3" || {
+        echo "release: $4 is not built for GOARCH=$3" >&2
+        exit 1
+    }
+}
+
+# smoke <binary>: the v1 ship criterion (CONTEXT.md) on empty input.
+smoke() {
+    want='{"frontmatter":null,"ast":{"type":"root","children":[]}}'
+    got=$("$1" --no-position </dev/null) || got="$got (exit $?)"
+    [ "$got" = "$want" ] || {
+        echo "release: $1 fails the v1 ship criterion" >&2
+        echo "got:  $got" >&2
+        echo "want: $want" >&2
+        exit 1
+    }
+}
+
+prepare() {
+    (dry_run "$DESC") >/dev/null
+    [ "$(uname -sm)" = "Darwin arm64" ] || {
+        echo "release: skipped the smoke test of darwin/arm64: this host is no arm64 Mac" >&2
+        return 0
+    }
+    (
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        build "$1" darwin arm64 "$tmp/$NAME-darwin-arm64"
+        smoke "$tmp/$NAME-darwin-arm64"
+    )
+    echo "release: darwin/arm64 passes the smoke test" >&2
+}
+
+# gh_wait <what> <command...>: runs the command until it prints something,
+# within the wait's limit; prints it.
 deadline=
 gh_wait() {
+    what=$1
+    shift
     while :; do
-        got=$(sh -c "$2" 2>/dev/null || true)
+        got=$("$@" 2>/dev/null || true)
         [ -z "$got" ] || {
             echo "$got"
             return 0
         }
         [ "$(date +%s)" -lt "$deadline" ] || {
-            echo "release: gave up waiting for $1 after ${RELEASE_WAIT_LIMIT:-1500}s" >&2
+            echo "release: gave up waiting for $what after ${RELEASE_WAIT_LIMIT:-1500}s" >&2
             return 1
         }
         sleep "${RELEASE_POLL:-15}"
     done
 }
 
-cut() {
+# newest_run <id> <none>: the newest run of $tag at $head made after run <id>,
+# or <none>, a jq value, without one.
+newest_run() {
+    gh run list -R "$REPO" --workflow release.yml --limit 30 --json databaseId,headBranch,headSha \
+        --jq "[.[] | select(.headBranch == \"$tag\" and .headSha == \"$head\" and .databaseId > $1) | .databaseId] | max // $2"
+}
+
+wait_for_release() {
     tag=$1
     version=${tag#v}
     deadline=$(($(date +%s) + ${RELEASE_WAIT_LIMIT:-1500}))
-    (dry_run "$DESC") >/dev/null
+    trap 'trap - EXIT; echo "release: stopped: $tag is left as it is on origin" >&2; exit 143' TERM
     head=$(git rev-parse HEAD)
     there=$(git ls-remote origin "refs/tags/$tag^{}" "refs/tags/$tag" | awk 'NR == 1 { print $1 }')
+    before=0
     if [ -z "$there" ]; then
+        # An earlier cut of this commit left its run: 0 says that none did.
+        before=$(gh_wait "the runs $tag already has" newest_run 0 0)
         git push -q origin "$head:refs/tags/$tag"
         trap 'echo "release: the cut failed; taking away $tag" >&2; git push -q origin ":refs/tags/$tag" || true' EXIT
     else
@@ -160,11 +226,10 @@ cut() {
             exit 1
         }
     fi
-    run=$(gh_wait "the release run of $tag" \
-        "gh run list -R $REPO --workflow release.yml --limit 30 --json databaseId,headBranch,headSha --jq '.[] | select(.headBranch == \"$tag\" and .headSha == \"$head\") | .databaseId' | head -n1")
+    run=$(gh_wait "the release run of $tag" newest_run "$before" empty)
     echo "release: waiting for https://github.com/$REPO/actions/runs/$run" >&2
     conclusion=$(gh_wait "run $run to end" \
-        "gh run view $run -R $REPO --json status,conclusion --jq 'select(.status == \"completed\") | .conclusion'")
+        gh run view "$run" -R "$REPO" --json status,conclusion --jq 'select(.status == "completed") | .conclusion')
     [ "$conclusion" = success ] || {
         echo "release: run $run ended $conclusion" >&2
         exit 1
@@ -196,10 +261,20 @@ dry-run)
     *) usage ;;
     esac
     ;;
-cut)
+build)
+    [ $# -eq 5 ] || usage
+    check_tag "$2"
+    build "$2" "$3" "$4" "$5"
+    ;;
+smoke)
+    [ $# -eq 2 ] || usage
+    smoke "$2"
+    ;;
+prepare | wait | cut)
     [ $# -eq 2 ] || usage
     check_tag "$2"
-    cut "$2"
+    [ "$1" = wait ] || prepare "$2"
+    [ "$1" = prepare ] || wait_for_release "$2"
     ;;
 *) usage ;;
 esac
