@@ -58,7 +58,7 @@ check = ["test TestTranslateInlineDollarParagraphChildren"]
 name = "unclosed-display-math"
 says = "A block is closed only by a fence in its own container"
 source = "docs/adr/0004-math-extension-library.md:21"
-check = ["test TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren, TestTranslateClosedDisplayMathEmitsMathNode, TestTranslateDisplayMathFenceAndTabInContainer"]
+check = ["test TestTranslateClosedDisplayMathEmitsMathNode, TestTranslateDisplayMathInItsContainer"]
 
 [[promise]]
 name = "formula-not-for-agents"

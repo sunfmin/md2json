@@ -3,7 +3,8 @@ package main_test
 // Tests of packaging/release.sh, the one place the Homebrew formula's text is
 // written from: its dry run renders the formula with the repo's desc, or with
 // the desc it is given, and refuses a desc that breaks the tap's standard. Its
-// build and its cut run for real, in a tree of their own where they push a tag.
+// build runs for real; its cut runs in a tree of its own, where it pushes a tag,
+// on a go that hands it a binary made beforehand.
 
 import (
 	"fmt"
@@ -67,12 +68,30 @@ func TestReleaseDryRunRefusesBadDesc(t *testing.T) {
 	}
 }
 
-// releaseTree is a repo of its own holding packaging/release.sh and a main
-// package that prints envelope, its origin a bare repo beside it, and GitHub
-// stood in for by tests/standins/gh, its state in gh/.
+// releaseTree is a repo of its own holding packaging/release.sh, its origin a
+// bare repo beside it. GitHub is stood in for by tests/standins/gh, its state
+// in gh/, and go by goThatBuilds: TestReleaseBuild runs the real one.
 type releaseTree struct {
 	dir, gh string
 	env     []string
+}
+
+// goThatBuilds is a go whose every build is a darwin/arm64 program that
+// prints envelope: a cut takes from go only the binary and its GOARCH.
+func goThatBuilds(envelope string) string {
+	return `#!/bin/sh
+case "$1" in
+build)
+	while [ "$1" != -o ]; do shift; done
+	cat >"$2" <<'EOF'
+#!/bin/sh
+printf '%s' '` + envelope + `'
+EOF
+	chmod +x "$2"
+	;;
+version) printf '\tbuild\tGOARCH=arm64\n' ;;
+esac
+`
 }
 
 func newReleaseTree(t *testing.T, envelope string) releaseTree {
@@ -83,7 +102,7 @@ func newReleaseTree(t *testing.T, envelope string) releaseTree {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.env = append(os.Environ(), "PATH="+standins+":"+os.Getenv("PATH"), "GH_STATE="+r.gh,
+	r.env = append(os.Environ(), "PATH="+filepath.Join(root, "bin")+":"+standins+":"+os.Getenv("PATH"), "GH_STATE="+r.gh,
 		"RELEASE_POLL=0", "RELEASE_WAIT_LIMIT=60", "GIT_CONFIG_GLOBAL=/dev/null")
 	script, err := os.ReadFile("packaging/release.sh")
 	if err != nil {
@@ -91,8 +110,7 @@ func newReleaseTree(t *testing.T, envelope string) releaseTree {
 	}
 	for path, content := range map[string]string{
 		"repo/packaging/release.sh": string(script),
-		"repo/go.mod":               "module github.com/sunfmin/md2json\n",
-		"repo/main.go":              fmt.Sprintf("package main\n\nimport \"os\"\n\nfunc main() { os.Stdout.WriteString(%q) }\n", envelope),
+		"bin/go":                    goThatBuilds(envelope),
 		"gh/formula.rb":             "  version \"0.2.6\"\n  desc \"" + formulaDesc + "\"\n",
 	} {
 		path = filepath.Join(root, path)
@@ -255,7 +273,7 @@ func TestCutSmokeTestsBeforeTheTag(t *testing.T) {
 }
 
 // The one build of a release binary: static, no host paths, the tag stamped
-// into -V, for the platform asked for.
+// into -V, for the platform asked for, and it passes the smoke test.
 func TestReleaseBuild(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "md2json")
 	if out, err := exec.Command("packaging/release.sh", "build", "v1.2.3", runtime.GOOS, runtime.GOARCH, bin).CombinedOutput(); err != nil {
@@ -263,6 +281,9 @@ func TestReleaseBuild(t *testing.T) {
 	}
 	if out, err := exec.Command(bin, "-V").CombinedOutput(); err != nil || string(out) != "md2json v1.2.3\n" {
 		t.Errorf("-V of the build for v1.2.3: %v, %q", err, out)
+	}
+	if out, err := exec.Command("packaging/release.sh", "smoke", bin).CombinedOutput(); err != nil {
+		t.Errorf("the build fails the smoke test: %v\n%s", err, out)
 	}
 	meta, err := exec.Command("go", "version", "-m", bin).CombinedOutput()
 	if err != nil {
