@@ -1,16 +1,24 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2118,
-      "test_lines": 3450,
-      "tests": 89,
+      "prod_lines": 2135,
+      "test_lines": 3443,
+      "tests": 90,
       "failures": 0,
       "test_seconds": 7.498,
-      "covered_lines": 1028,
+      "covered_lines": 1042,
       "uncovered_lines": 25
     }
   },
-  "loosened": [],
+  "loosened": [
+    {
+      "suite": "go",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "compensate_math.go:131 'replace < with <=' in demoteInlineMath is equivalent: endOff is just past the closing $, and every later line of the block starts after the newline that follows it, so no line's Start equals endOff"
+    }
+  ],
   "kept": [
     {
       "suite": "go",
@@ -22,12 +30,6 @@
       "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateEmphasisLevelTwoEmitsStrong",
       "hash": "a88f8dd4f17ddafc",
-      "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
-    },
-    {
-      "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateHardLineBreakInsertsBreakBetweenTexts",
-      "hash": "3a8432817a604e85",
       "reason": "asserts a specific node shape; its other test is a corpus-wide property test asserting only generic properties (types in the node set, positions present, position key stripped), so none of its assertions map and folding would bury which behaviour failed"
     },
     {
@@ -259,8 +261,8 @@
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 25,
-      "test_seconds": 11.73
+      "uncovered_lines": 27,
+      "test_seconds": 10.566
     }
   }
 }

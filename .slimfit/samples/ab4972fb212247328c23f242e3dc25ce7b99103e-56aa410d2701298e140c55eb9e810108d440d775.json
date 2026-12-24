@@ -1,0 +1,34 @@
+{
+  "tip": "ab4972fb212247328c23f242e3dc25ce7b99103e",
+  "from": "56aa410d2701298e140c55eb9e810108d440d775",
+  "pool": 23,
+  "drawn": {
+    "go": [
+      {
+        "name": "internal/translate/translate.go:294:51: replace == with != in translateChildren",
+        "outcome": "killed",
+        "at": "31:51"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:131:55: replace < with >= in demoteInlineMath",
+        "outcome": "killed",
+        "at": "10:55"
+      },
+      {
+        "name": "internal/translate/translate.go:78:6: replace ++ with -- in dollarRunEnd",
+        "outcome": "killed",
+        "at": "3:6"
+      },
+      {
+        "name": "internal/translate/translate.go:291:15: replace > with >= in translateChildren",
+        "outcome": "killed",
+        "at": "28:15"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:126:19: replace != with == in demoteInlineMath",
+        "outcome": "killed",
+        "at": "5:19"
+      }
+    ]
+  }
+}

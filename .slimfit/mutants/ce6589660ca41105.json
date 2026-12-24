@@ -1,0 +1,28 @@
+{
+  "tree": "ab4972fb212247328c23f242e3dc25ce7b99103e+9f6335719318b76f",
+  "picker": "grok:01a2aa2d-e186-7850-aed3-ce76dfa8693b:grok-4.7-build",
+  "author": "claude-code:9177f221-e15c-5788-afba-ab089ca96b39:opus",
+  "picks": {
+    "go": [
+      {
+        "name": "internal/parse/parse.go:293:43: replace == with != in mapYAMLError",
+        "why": "A yaml.v3 line number still parses, so the inverted Atoi check skips the srcLine write while ReplaceAllString keeps the same flattened message.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:130:79: replace > with >= in demoteInlineMath",
+        "why": "The opener sits inside a line whose Stop is past it, and the previous line ends across a newline, so an inclusive Stop test still returns that same first line.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "internal/translate/compensate_math.go:131:55: replace < with <= in demoteInlineMath",
+        "why": "The byte after the closing $ is a newline or more text on that line, so every later line starts past endOff and the loop still emits the same per-line segments.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 45
+}
