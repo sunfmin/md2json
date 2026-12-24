@@ -1654,14 +1654,32 @@ func TestTranslateHTMLBlockKeepsClosureLine(t *testing.T) {
 
 // An inline `$` span covers its delimiters even where the library keeps no
 // interior byte beside them: a blank line's end, or the one space it trims off
-// each side. Demoted for that whitespace, it gives back every source byte.
+// each side. Demoted for that whitespace, it gives back every source byte but
+// its line ends.
 func TestTranslateInlineMathSpanReachesItsDelimiters(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"empty-interior", "a $\n$ b", `paragraph[0,7) text[0,7)"a $\n$ b"`},
-		{"line-end-each-side", "a $\nxy\n$ b", `paragraph[0,10) text[0,10)"a $\nxy\n$ b"`},
+		{"empty-interior", "a $\n$ b", `paragraph[0,7) text[0,3)"a $" text[4,7)"$ b"`},
+		{"line-end-each-side", "a $\nxy\n$ b", `paragraph[0,10) text[0,3)"a $" text[4,6)"xy" text[7,10)"$ b"`},
 		{"space-each-side", "a $ xy $ b", `paragraph[0,10) text[0,10)"a $ xy $ b"`},
 		{"space-inside-double-dollars", "a $$ xy $$ b", `paragraph[0,12) text[0,2)"a " inlineMath[2,10)"xy" text[10,12)" b"`},
 		{"after-escaped-dollar", `\$$x$`, `paragraph[0,5) text[0,2)"\\$" inlineMath[2,5)"x"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := leafBlocks(t, c.src); !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%q: got %q, want %s", c.src, got, c.want)
+			}
+		})
+	}
+}
+
+// A demoted `$` span over several lines gives one text per line, as prose
+// does: neither the line end nor the next line's container prefix is text.
+func TestTranslateDemotedInlineMathIsOneTextPerLine(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"blockquote", "> cost $5 and\n> $10", `paragraph[2,19) text[2,13)"cost $5 and" text[16,19)"$10"`},
+		{"list-item", "- cost $5 and\n  $10", `paragraph[2,19) text[2,13)"cost $5 and" text[16,19)"$10"`},
+		{"amid-other-lines", "> a\n> $5 b\n> c\n> $10 d\n> e", `paragraph[2,26) text[2,3)"a" text[6,10)"$5 b" text[13,14)"c" text[17,22)"$10 d" text[25,26)"e"`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

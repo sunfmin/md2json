@@ -209,7 +209,7 @@ func Translate(doc *ast.Document, src []byte, opts Options) *Node {
 	// §Implementation Decisions sub-point 2). Definition lives in the
 	// sibling file `compensate_math.go`. Mutates the goldmark AST in place
 	// by replacing predicate-failing `*mathjax.InlineMath` nodes with
-	// `*ast.Text` covering the full original `$...$` range. Adjacent
+	// `*ast.Text`, one per source line of the `$...$` range. Adjacent
 	// `*ast.Text` siblings are then coalesced by `translateChildren`'s
 	// existing offset-contiguity check (see the `if len(out) > 0 && n.Type
 	// == "text"` branch in translateChildren) — no new coalesce code

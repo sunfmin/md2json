@@ -24,11 +24,13 @@ package translate
 //   - `inlineMathDelimitedSpan` — has two callers, one of which is the
 //     happy-path `translateInlineMath`. The shared seam between
 //     compensation and happy-path stays with the happy-path mappers.
-//   - `lineEndOffset` — shared between the unclosed-`$$` demote (here) and
+//   - `lineEndOffset` — shared between the two demotes (here) and
 //     `translateThematicBreak`. The shared utility stays with its
 //     mixed-caller set.
 
 import (
+	"sort"
+
 	mathjax "github.com/litao91/goldmark-mathjax"
 	"github.com/sunfmin/md2json/internal/parse"
 	"github.com/yuin/goldmark/ast"
@@ -56,9 +58,9 @@ func isASCIIDigit(b byte) bool {
 // predicates against the original source bytes (CONTEXT.md `remark-math
 // currency rule`; PRD §Implementation Decisions sub-point 2; ADR-0004
 // Decision 3). On any predicate FAILURE the post-pass replaces the
-// `*mathjax.InlineMath` node with an `*ast.Text` whose `Segment` covers the
-// full original `$...$` range (opening `$`, interior bytes, closing `$` all
-// included). The library's inline parser at
+// `*mathjax.InlineMath` node with `*ast.Text` over the full original `$...$`
+// range (opening `$`, interior bytes, closing `$` all included), one per
+// source line (`demoteInlineMath`). The library's inline parser at
 // `probe/goldmark-mathjax/inline.go:24-52` matches purely by `$`-run-length
 // equality and does NOT check the predicates; translate enforces them one
 // layer up.
@@ -110,10 +112,28 @@ func currencyPostPass(n ast.Node, src []byte) {
 		}
 	}
 	for _, im := range toDemote {
-		startOff, endOff := inlineMathDelimitedSpan(im, src)
-		repl := ast.NewTextSegment(textm.NewSegment(startOff, endOff))
-		n.ReplaceChild(n, im, repl)
+		demoteInlineMath(im, src)
 	}
+}
+
+// demoteInlineMath replaces im with one `*ast.Text` per source line of its
+// `$...$` span, no LF in any. The lines are the enclosing block's `Lines()`,
+// which goldmark keeps free of the container prefixes between them.
+func demoteInlineMath(im *mathjax.InlineMath, src []byte) {
+	startOff, endOff := inlineMathDelimitedSpan(im, src)
+	parent := im.Parent()
+	block := parent
+	for block.Type() != ast.TypeBlock {
+		block = block.Parent()
+	}
+	lines := block.Lines()
+	first := sort.Search(lines.Len(), func(i int) bool { return lines.At(i).Stop > startOff })
+	for i := first; i < lines.Len() && lines.At(i).Start < endOff; i++ {
+		lineStart := lines.At(i).Start
+		line := textm.NewSegment(max(startOff, lineStart), min(endOff, lineEndOffset(src, lineStart)))
+		parent.InsertBefore(parent, im, ast.NewTextSegment(line))
+	}
+	parent.RemoveChild(parent, im)
 }
 
 // currencyPredicatesPass returns true iff all three remark-math currency
