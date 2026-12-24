@@ -1116,64 +1116,6 @@ func TestTranslateCurrencyPostPassDivergenceFixture(t *testing.T) {
 	}
 }
 
-// S05 Test (issue 05 acceptance bullet #1, PRD fixture #5): unclosed `$$`
-// at EOF demotes to a `paragraph` whose `text` children mirror goldmark's
-// standard prose-paragraph segmentation — one `text` per source line, no
-// embedded LF in any text value. Anchors ADR-0004 Decision 5's
-// translate-layer unclosed-`$$` compensation at the Go layer (the wire-side
-// CLI fixture pins the JSON byte-exact compare).
-//
-// Predicate trace for input `$$\n\frac{a}{b}\n` (14 bytes, no closer):
-//   - Library Open consumes `$$\n`, creates MathBlock with indent=0.
-//   - Library Continue on `\frac{a}{b}\n` appends segment [3, 14) to Lines().
-//   - EOF reached; framework calls Close (which only nils a context key).
-//   - Lines().Last().Stop == 14.
-//   - translate predicate walks src[14:] — empty (EOF) — no `$$` closer
-//     fence found → UNCLOSED → compensation fires.
-//   - Demote: emit one `paragraph` with two `text` children:
-//     text{value:"$$"}      covering [0, 2)   (opening line, LF excluded)
-//     text{value:"\\frac{a}{b}"} covering [3, 13) (body line, LF excluded)
-//     No embedded LF, mirroring goldmark prose-paragraph segmentation
-//     (one `*ast.Text` per source line per the soft-line-break note in
-//     PRD §Notes).
-//   - Zero `math` nodes on the wire; exit 0.
-func TestTranslateUnclosedDisplayMathDemotesToParagraphWithTwoTextChildren(t *testing.T) {
-	src := []byte("$$\n\\frac{a}{b}\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1 (unclosed `$$` demotes to a single paragraph; no `math` siblings)", len(root.Children))
-	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("Type: got %q, want %q (unclosed `$$` MUST NOT emit a `math` node — ADR-0004 Decision 5 / CONTEXT.md `Unclosed-display-math fall-through rule`)", p.Type, "paragraph")
-	}
-	if len(p.Children) != 2 {
-		t.Fatalf("paragraph.Children: got %d, want 2 (one `text` per source line, segments stop BEFORE the LF; opening-`$$` line + body line)", len(p.Children))
-	}
-	wantTypes := []string{"text", "text"}
-	wantValues := []string{"$$", "\\frac{a}{b}"}
-	for i := range wantTypes {
-		c := p.Children[i]
-		if c.Type != wantTypes[i] {
-			t.Errorf("paragraph.Children[%d].Type: got %q, want %q", i, c.Type, wantTypes[i])
-		}
-		if c.Value != wantValues[i] {
-			t.Errorf("paragraph.Children[%d].Value: got %q, want %q (segment stops BEFORE the LF; no embedded LF in any text value)", i, c.Value, wantValues[i])
-		}
-	}
-	// Sanity guard: zero math nodes anywhere in root.Children.
-	for i, c := range root.Children {
-		if c.Type == "math" {
-			t.Errorf("root.Children[%d].Type: got %q, want anything-but-`math` (unclosed `$$` must not produce a `math` node)", i, c.Type)
-		}
-	}
-}
-
 // S06 Test (issue 06 acceptance bullet #1, PRD fixture #9 list sub-fixture):
 // inline `$...$` inside a list item's paragraph composes as a child
 // `inlineMath` of that paragraph. Verification slice — exercises the
@@ -1233,58 +1175,6 @@ func TestTranslateInlineMathInsideListItemParagraph(t *testing.T) {
 		if c.Value != wantValues[i] {
 			t.Errorf("paragraph.Children[%d].Value: got %q, want %q", i, c.Value, wantValues[i])
 		}
-	}
-}
-
-// S06 Test (issue 06 acceptance bullet #4, PRD fixture #10a): a
-// list-item containing a display `$$...$$` block produces a listItem
-// whose direct child is a `math{value:"x\n", meta:null}` node. The
-// library's block parser fires at the (dedented) `$$` line inside the
-// list-item's lazy-continuation context. No translate compensation
-// required for this shape — the closed-fence predicate finds the closing
-// `$$` line past the body, so the block's `Closed` is true
-// and the normal `math`-node emit path runs.
-//
-// Input (8-line shape per PRD #10a): `- $$\n  x\n  $$\n` — list bullet
-// `- ` followed by `$$` on the first line, indented body `  x`, indented
-// closing `  $$`. The two-space indent makes the body and closer
-// continuations of the list item rather than new top-level blocks; the
-// library dedents and feeds `$$\nx\n$$\n` to its block parser inside
-// the listItem context.
-func TestTranslateDisplayMathInsideListItem(t *testing.T) {
-	src := []byte("- $$\n  x\n  $$\n")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1; got %+v", len(root.Children), root.Children)
-	}
-	list := root.Children[0]
-	if list.Type != "list" {
-		t.Fatalf("root.Children[0].Type: got %q, want %q", list.Type, "list")
-	}
-	if len(list.Children) != 1 {
-		t.Fatalf("list.Children: got %d, want 1", len(list.Children))
-	}
-	li := list.Children[0]
-	if li.Type != "listItem" {
-		t.Fatalf("list.Children[0].Type: got %q, want %q", li.Type, "listItem")
-	}
-	if len(li.Children) != 1 {
-		t.Fatalf("listItem.Children: got %d, want 1 (one math block); got %+v", len(li.Children), li.Children)
-	}
-	m := li.Children[0]
-	if m.Type != "math" {
-		t.Fatalf("listItem.Children[0].Type: got %q, want %q ($$ at list-item line-start matches as math; not paragraph)", m.Type, "math")
-	}
-	if m.Value != "x\n" {
-		t.Errorf("math.Value: got %q, want %q (body bytes preserved, trailing LF included)", m.Value, "x\n")
-	}
-	if m.Meta != nil {
-		t.Errorf("math.Meta: got *%q, want nil (meta is null for $$...$$ per CONTEXT.md `math node`)", *m.Meta)
 	}
 }
 
@@ -1488,8 +1378,11 @@ func TestTranslateFencedCodeBlockSplitsInfoIntoLangAndMeta(t *testing.T) {
 
 // A `$$` block closes only on a fence in its own container, and its lines
 // keep their bytes behind a tab (ADR-0004 Decisions 2 and 5): a fence after
-// the container ended opens the next block instead.
-func TestTranslateDisplayMathFenceAndTabInContainer(t *testing.T) {
+// the container ended opens the next block instead. An unclosed one keeps its
+// opening line wherever it sits (CONTEXT.md `Unclosed-display-math
+// fall-through rule`): a paragraph from the `$$`, past the container's prefix,
+// with or without a body line.
+func TestTranslateDisplayMathInItsContainer(t *testing.T) {
 	cases := []struct {
 		name, src string
 		want      []string
@@ -1500,6 +1393,17 @@ func TestTranslateDisplayMathFenceAndTabInContainer(t *testing.T) {
 		{"next-block-is-math", "> $$x\n\n$$\ny\n$$\n", []string{`paragraph[2,5) text[2,5)"$$x"`, `math[10,12)"y\n"`}},
 		{"fence-past-quote", "> $$\n> x\n\n$$\n", []string{`paragraph[2,8) text[2,4)"$$" text[7,8)"x"`, `paragraph[10,12) text[10,12)"$$"`}},
 		{"fence-past-blank-line-in-list-item", "- $$\n  x\n\n  $$\n", []string{`math[5,10)"x\n\n"`}},
+		{"unclosed-top-level", "$$\nx\n", []string{`paragraph[0,4) text[0,2)"$$" text[3,4)"x"`}},
+		{"unclosed-blockquote", "> $$\n> x\n", []string{`paragraph[2,8) text[2,4)"$$" text[7,8)"x"`}},
+		{"unclosed-list-item", "- $$\n  x\n", []string{`paragraph[2,8) text[2,4)"$$" text[7,8)"x"`}},
+		{"no-body", "$$x", []string{`paragraph[0,3) text[0,3)"$$x"`}},
+		{"no-body-list-item", "1. $$x", []string{`paragraph[3,6) text[3,6)"$$x"`}},
+		{"tab-in-blockquote", ">\t$$x", []string{`paragraph[2,5) text[2,5)"$$x"`}},
+		{"tab-overshoots-source", "   >\t$$", []string{`paragraph[5,7) text[5,7)"$$"`}},
+		{"tab-overshoots-to-later-dollars", "   >\t$$a$$", []string{`paragraph[5,10) text[5,10)"$$a$$"`}},
+		{"closed-empty-blockquote", "> $$\n> $$\n", []string{`math[0,0)""`}},
+		{"closed-blockquote", "> $$\n> x\n> $$\n", []string{`math[5,9)"x\n"`}},
+		{"closed-list-item", "- $$\n  x\n  $$\n", []string{`math[5,9)"x\n"`}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1758,32 +1662,6 @@ func TestTranslateInlineMathSpanReachesItsDelimiters(t *testing.T) {
 		{"space-each-side", "a $ xy $ b", `paragraph[0,10) text[0,10)"a $ xy $ b"`},
 		{"space-inside-double-dollars", "a $$ xy $$ b", `paragraph[0,12) text[0,2)"a " inlineMath[2,10)"xy" text[10,12)" b"`},
 		{"after-escaped-dollar", `\$$x$`, `paragraph[0,5) text[0,2)"\\$" inlineMath[2,5)"x"`},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := leafBlocks(t, c.src); !slices.Equal(got, []string{c.want}) {
-				t.Errorf("%q: got %q, want %s", c.src, got, c.want)
-			}
-		})
-	}
-}
-
-// An unclosed `$$` block keeps its opening line wherever the block sits
-// (CONTEXT.md `Unclosed-display-math fall-through rule`): the paragraph starts
-// at the `$$`, past the container's prefix, with or without a body line. A
-// closed block in a blockquote stays math: its fence follows the `>` markers.
-func TestTranslateUnclosedDisplayMathKeepsOpeningLine(t *testing.T) {
-	cases := []struct{ name, src, want string }{
-		{"top-level", "$$\nx\n", `paragraph[0,4) text[0,2)"$$" text[3,4)"x"`},
-		{"blockquote", "> $$\n> x\n", `paragraph[2,8) text[2,4)"$$" text[7,8)"x"`},
-		{"list-item", "- $$\n  x\n", `paragraph[2,8) text[2,4)"$$" text[7,8)"x"`},
-		{"no-body", "$$x", `paragraph[0,3) text[0,3)"$$x"`},
-		{"no-body-list-item", "1. $$x", `paragraph[3,6) text[3,6)"$$x"`},
-		{"tab-in-blockquote", ">\t$$x", `paragraph[2,5) text[2,5)"$$x"`},
-		{"tab-overshoots-source", "   >\t$$", `paragraph[5,7) text[5,7)"$$"`},
-		{"tab-overshoots-to-later-dollars", "   >\t$$a$$", `paragraph[5,10) text[5,10)"$$a$$"`},
-		{"closed-empty-blockquote", "> $$\n> $$\n", `math[0,0)""`},
-		{"closed-blockquote", "> $$\n> x\n> $$\n", `math[5,9)"x\n"`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
