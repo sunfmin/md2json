@@ -68,22 +68,10 @@ func isASCIIDigit(b byte) bool {
 //   - (ii)  closer-preceded-by-non-whitespace: src[closer_pos-1] non-whitespace.
 //   - (iii) closer-not-followed-by-digit: src[closer_pos+1] is EOF or non-digit.
 //
-// Opener / closer position derivation: the library stores the interior of
-// the `$...$` match as one or more child `*ast.Text` segments on the
-// InlineMath node. The `$`-run delimiters are NOT inside the children's
-// segments — they were consumed by the inline parser before any child was
-// appended. So we recover the delimiter positions by walking left from the
-// first child's `Segment.Start` across the leading `$` run and right from
-// the last child's `Segment.Stop` across the trailing `$` run. This is the
-// same recovery `translateInlineMath` uses to compute the position span;
-// both call sites share `inlineMathDelimitedSpan` (defined in translate.go
-// alongside its happy-path caller) as the named seam.
-// For the (asymmetric) trim-halfspace case (`inline.go:62-82`) where one
-// side trimmed a space, the walk-leftward still lands on the opening `$`
-// run because the bytes immediately before the (post-trim) first child
-// are " $...". The opener_pos+1 byte is then the trimmed-away space, which
-// (correctly) fails predicate (i) — exactly the divergence shape pinned by
-// PRD fixture #4b.
+// `inlineMathDelimitedSpan` (translate.go) gives the opener's and closer's
+// positions. Where the library trimmed a space off each side of the interior
+// (`inline.go:62-82`), the byte after the opener is that space, so predicate
+// (i) fails on it: the divergence shape PRD fixture #4b pins.
 //
 // Demote-only — per ADR-0004 Decision 3, the post-pass NEVER re-promotes
 // and NEVER re-scans the demoted range for an inner valid `$...$`. This is

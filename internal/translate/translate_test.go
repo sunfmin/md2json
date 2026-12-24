@@ -1728,6 +1728,26 @@ func TestTranslateHTMLBlockKeepsClosureLine(t *testing.T) {
 	}
 }
 
+// An inline `$` span covers its delimiters even where the library keeps no
+// interior byte beside them: a blank line's end, or the one space it trims off
+// each side. Demoted for that whitespace, it gives back every source byte.
+func TestTranslateInlineMathSpanReachesItsDelimiters(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"empty-interior", "a $\n$ b", `paragraph[0,7) text[0,7)"a $\n$ b"`},
+		{"line-end-each-side", "a $\nxy\n$ b", `paragraph[0,10) text[0,10)"a $\nxy\n$ b"`},
+		{"space-each-side", "a $ xy $ b", `paragraph[0,10) text[0,10)"a $ xy $ b"`},
+		{"space-inside-double-dollars", "a $$ xy $$ b", `paragraph[0,12) text[0,2)"a " inlineMath[2,10)"xy" text[10,12)" b"`},
+		{"after-escaped-dollar", `\$$x$`, `paragraph[0,5) text[0,2)"\\$" inlineMath[2,5)"x"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := leafBlocks(t, c.src); !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%q: got %q, want %s", c.src, got, c.want)
+			}
+		})
+	}
+}
+
 // An unclosed `$$` block keeps its opening line wherever the block sits
 // (CONTEXT.md `Unclosed-display-math fall-through rule`): the paragraph starts
 // at the `$$`, past the container's prefix, with or without a body line. A

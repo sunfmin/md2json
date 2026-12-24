@@ -51,9 +51,10 @@ import (
 // inlineMathDelimitedSpan returns the byte-offset range [startOff, endOff)
 // in src that the InlineMath's `$...$` match covers, INCLUDING the opening
 // and closing `$` delimiter runs (hence "delimited" — the span encloses the
-// delimiters, it is not the interior-only span). Derived by walking leftward
-// across the leading `$` run from the first child's segment start, and
-// rightward across the trailing `$` run from the last child's segment stop.
+// delimiters, it is not the interior-only span). It starts at the node's Pos,
+// the opening run, and ends after the first `$` run past the interior. The
+// children alone do not reach the delimiters: the library drops a blank
+// line's end and trims a space off each side, so there may be none at all.
 //
 // Two callers: `currencyPredicatesPass` needs the delimiter-byte positions
 // to apply the three remark-math currency-rule predicates (which inspect
@@ -62,34 +63,21 @@ import (
 // `inlineMath` node (CONTEXT.md "Position info": a node's position spans
 // the source bytes that produced it, delimiters included). The two-adapter
 // rule justifies the seam.
-//
-// Returns (0, 0) for a degenerate InlineMath with no Text children — the
-// library never produces this (the inline parser only appends RawText
-// segments after a successful match), but the defensive return keeps the
-// caller's predicate logic well-typed.
 func inlineMathDelimitedSpan(im *mathjax.InlineMath, src []byte) (start, end int) {
-	first := im.FirstChild()
-	last := im.LastChild()
-	if first == nil || last == nil {
-		return 0, 0
+	start = im.Pos()
+	end = dollarRunEnd(src, start)
+	if last, ok := im.LastChild().(*ast.Text); ok {
+		end = last.Segment.Stop
 	}
-	ft, ok := first.(*ast.Text)
-	if !ok {
-		return 0, 0
+	return start, dollarRunEnd(src, end+bytes.IndexByte(src[end:], '$'))
+}
+
+// dollarRunEnd returns the offset past the run of `$` at off.
+func dollarRunEnd(src []byte, off int) int {
+	for off < len(src) && src[off] == '$' {
+		off++
 	}
-	lt, ok := last.(*ast.Text)
-	if !ok {
-		return 0, 0
-	}
-	start = ft.Segment.Start
-	for start > 0 && src[start-1] == '$' {
-		start--
-	}
-	end = lt.Segment.Stop
-	for end < len(src) && src[end] == '$' {
-		end++
-	}
-	return start, end
+	return off
 }
 
 // Point is one end of a source-range position (line/column/offset). 1-indexed
@@ -480,14 +468,7 @@ func translateMath(m *parse.MathBlock, src []byte, pt *positionTracker) *Node {
 // fixture's interior begins AND ends with a space).
 //
 // Position spans the full source bytes including the opener and closer
-// `$` delimiters: we walk leftward from the first child's `Segment.Start`
-// across the run of `$` opener bytes, and rightward from the last child's
-// `Segment.Stop` across the run of `$` closer bytes. The library does NOT
-// expose the opener/closer width on the AST node itself, but the source
-// bytes immediately bracketing the children's span are `$` runs by
-// construction (per `inline.go:24-52`: the inline parser only fires on
-// `$`-runs, so the bytes adjacent to the interior segment MUST be `$`s
-// of equal length).
+// `$` delimiters (`inlineMathDelimitedSpan`).
 func translateInlineMath(im *mathjax.InlineMath, src []byte, pt *positionTracker) *Node {
 	var value string
 	for c := im.FirstChild(); c != nil; c = c.NextSibling() {
