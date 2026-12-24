@@ -230,6 +230,12 @@
       "test": "github.com/sunfmin/md2json/internal/parse::TestParseMathBlockLinesAfterTabInBlockquote",
       "hash": "1e79763ca1a32da2",
       "reason": "asserts the parsed lines' segments (Start <= Stop) and bytes behind a quote's tab; its other test asserts a list item's translated math node, with no tab and no segment"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/cli::TestDocumentScopedErrorUsesZeroPositionSentinel",
+      "hash": "345a1bcce1327c80",
+      "reason": "its writer fails, so it asserts exit 1 and the -:0:0: line; its other test's writer works and asserts exit 0 and an empty stderr: the setups conflict"
     }
   ],
   "kept_spans": [
