@@ -236,6 +236,15 @@
       "test": "github.com/sunfmin/md2json/internal/cli::TestDocumentScopedErrorUsesZeroPositionSentinel",
       "hash": "345a1bcce1327c80",
       "reason": "its writer fails, so it asserts exit 1 and the -:0:0: line; its other test's writer works and asserts exit 0 and an empty stderr: the setups conflict"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json::TestReleaseBuild",
+      "kind": "slow-test",
+      "hash": "d270060417d4a8dd",
+      "seconds": 0.756,
+      "suite_seconds": 12.892,
+      "reason": "its time is the real go build and link of the release binary, whose flags, stamped version and architecture it reads back; a stand-in go would check none of them"
     }
   ],
   "kept_spans": [
