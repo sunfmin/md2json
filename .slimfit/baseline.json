@@ -206,6 +206,30 @@
       "seconds": 0.584,
       "suite_seconds": 8.619,
       "reason": "Its time is six runs of the real packaging/release.sh, one per rule a desc can break: the script is what it checks, each run stops at its first refusal, and no two runs meet the same rule"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseFenceOnLineTwoIsBody",
+      "hash": "51e24410fed963bc",
+      "reason": "asserts nil frontmatter and the exact block kinds for a --- on line 2; its other test asserts only that emitted types are in the node set, on other documents"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseBacktickAfterTabInBlockquote",
+      "hash": "14acb43e2ab7959b",
+      "reason": "asserts a quote's paragraph holds a lone backtick behind a tab, a document goldmark panicked on; its other test asserts currency demotion on another document, so none of its assertions map"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseMathBlockOpenedBeforePreviousCloses",
+      "hash": "3e162ca20e85b743",
+      "reason": "asserts two sibling MathBlocks and the second's lines when a block opens before the previous closes, a document the library panicked on; its other test never has two blocks"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/parse::TestParseMathBlockLinesAfterTabInBlockquote",
+      "hash": "1e79763ca1a32da2",
+      "reason": "asserts the parsed lines' segments (Start <= Stop) and bytes behind a quote's tab; its other test asserts a list item's translated math node, with no tab and no segment"
     }
   ],
   "kept_spans": [
