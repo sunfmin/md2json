@@ -371,6 +371,26 @@ func TestTranslateTaskCheckboxHoistedAndDropped(t *testing.T) {
 	}
 }
 
+// A list item with nothing after its marker is a plain item: no children, and
+// `checked` nil, beside a task item with nothing after its checkbox.
+func TestTranslateEmptyListItemIsNoTask(t *testing.T) {
+	src := []byte("-\n- [ ]\n")
+	r, err := parse.Parse(src)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	items := Translate(r.Doc, src, Options{}).Children[0].Children
+	if len(items) != 2 {
+		t.Fatalf("list.Children: got %d, want 2", len(items))
+	}
+	if empty := items[0]; empty.Checked != nil || len(empty.Children) != 0 {
+		t.Errorf("empty item: got checked %v and %d children, want nil and none", empty.Checked, len(empty.Children))
+	}
+	if task := items[1]; task.Checked == nil || *task.Checked {
+		t.Errorf("empty task item: got checked %v, want *false", task.Checked)
+	}
+}
+
 // assertNoCheckboxNodeAnywhere walks a Node subtree and fails the test if
 // any descendant has a Type that looks checkbox-like. Used by the task-
 // hoist test to pin the "checkbox is silent-dropped after hoist" half of
