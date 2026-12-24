@@ -288,18 +288,15 @@ func mapYAMLError(err error) error {
 	if te, ok := err.(*yaml.TypeError); ok && len(te.Errors) > 0 {
 		// TypeError: flatten the entries into a single-line message and
 		// extract the first entry's line number for the canonical position.
-		parts := make([]string, 0, len(te.Errors))
-		for i, entry := range te.Errors {
-			if m := yamlTypeErrorLineRe.FindStringSubmatch(entry); m != nil {
-				if i == 0 {
-					if n, perr := strconv.Atoi(m[1]); perr == nil {
-						srcLine = yamlStartLine + n - 1
-					}
-				}
-				parts = append(parts, m[2])
-			} else {
-				parts = append(parts, entry)
+		// yaml.v3 writes every entry with its `line N: ` prefix.
+		if m := yamlTypeErrorLineRe.FindStringSubmatch(te.Errors[0]); m != nil {
+			if n, perr := strconv.Atoi(m[1]); perr == nil {
+				srcLine = yamlStartLine + n - 1
 			}
+		}
+		parts := make([]string, 0, len(te.Errors))
+		for _, entry := range te.Errors {
+			parts = append(parts, yamlTypeErrorLineRe.ReplaceAllString(entry, "$2"))
 		}
 		cleanMsg = strings.Join(parts, "; ")
 	} else {
