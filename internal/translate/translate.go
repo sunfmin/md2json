@@ -256,9 +256,9 @@ func collectFootnoteLabels(doc *ast.Document, pt *positionTracker) {
 //  2. When a goldmark `*ast.Text` has its HardLineBreak flag set (trailing
 //     two-space OR `\`-escaped newline per CommonMark §6.7), translate inserts
 //     a synthetic mdast `break` node IMMEDIATELY AFTER the `text` node it
-//     translated to. The `break` is not a goldmark sibling — it is derived
-//     from the HardLineBreak flag on the source Text node. Position of the
-//     synthetic break spans from the end of the preceding text segment to the
+//     translated to or was coalesced into. The `break` is not a goldmark
+//     sibling — it is derived from the HardLineBreak flag on the source Text
+//     node. Position of the synthetic break spans from the end of the preceding text segment to the
 //     start of the following text segment (the "two-space + newline" or
 //     "`\` + newline" run that goldmark consumed).
 func translateChildren(parent ast.Node, src []byte, pt *positionTracker) []*Node {
@@ -285,24 +285,22 @@ func translateChildren(parent ast.Node, src []byte, pt *positionTracker) []*Node
 			// constructs not in the v1 node set produce no wire output.
 			continue
 		}
-		// Coalesce contiguous `text` siblings into one. Suppressed when the
-		// preceding goldmark text had a HardLineBreak, since a synthetic
-		// `break` will be appended between them (the offsets in that case are
-		// non-contiguous anyway — goldmark drops the two-space / backslash —
-		// so the contiguity check below would already fail, but pinning the
-		// rule here keeps the intent explicit).
-		if len(out) > 0 && n.Type == "text" && out[len(out)-1].Type == "text" {
-			prev := out[len(out)-1]
-			if prev.Position != nil && n.Position != nil && prev.Position.End.Offset == n.Position.Start.Offset {
-				prev.Value += n.Value
-				prev.Position.End = n.Position.End
-				continue
-			}
+		// Coalesce contiguous `text` siblings into one. Texts on either side
+		// of a hard line break never meet here: its `break` is between them.
+		var prev *Node
+		if len(out) > 0 {
+			prev = out[len(out)-1]
 		}
-		out = append(out, n)
+		if prev != nil && n.Type == "text" && prev.Type == "text" &&
+			prev.Position != nil && n.Position != nil && prev.Position.End.Offset == n.Position.Start.Offset {
+			prev.Value += n.Value
+			prev.Position.End = n.Position.End
+		} else {
+			out = append(out, n)
+		}
 		// Hard-line-break post-step: if the goldmark source was a Text with
-		// HardLineBreak set, append a synthetic `break` node spanning the
-		// gap to the next sibling's start (the consumed two-spaces-and-LF
+		// HardLineBreak set, coalesced above or not, append a synthetic
+		// `break` node spanning the gap to the next sibling's start (the consumed two-spaces-and-LF
 		// or backslash-and-LF). If there's no next sibling (paragraph ends
 		// on the hard break — degenerate), span from text end to text end+1.
 		if t, ok := c.(*ast.Text); ok && t.HardLineBreak() {

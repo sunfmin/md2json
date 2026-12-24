@@ -202,45 +202,21 @@ func TestTranslateListOrderedStartAndNilChecked(t *testing.T) {
 	}
 }
 
-// S05 Test (acceptance criteria #5, #6): hard-line-break post-step. A
-// paragraph containing `line1<two-spaces>\nline2` produces three children:
-// text("line1"), break, text("line2"). Per CONTEXT.md "Text/Code value
-// preservation": no trailing whitespace survives in the preceding text's
-// value — the two spaces are entirely consumed by the break boundary.
-// Same shape for the backslash flavor.
+// A hard line break is a `break` between its two lines' texts, spanning the
+// bytes neither text holds: the two spaces or the backslash, and the newline.
+// goldmark splits a line of several words into several texts; the break follows
+// the one they coalesce into.
 func TestTranslateHardLineBreakInsertsBreakBetweenTexts(t *testing.T) {
-	cases := []struct {
-		name string
-		src  []byte
-	}{
-		{"two-space", []byte("line1  \nline2\n")},
-		{"backslash", []byte("line1\\\nline2\n")},
+	cases := []struct{ name, src, want string }{
+		{"two-space", "line1  \nline2\n", `paragraph[0,13) text[0,5)"line1" break[5,8) text[8,13)"line2"`},
+		{"backslash", "line1\\\nline2\n", `paragraph[0,12) text[0,5)"line1" break[5,7) text[7,12)"line2"`},
+		{"two-space-after-words", "x a  \nb", `paragraph[0,7) text[0,3)"x a" break[3,6) text[6,7)"b"`},
+		{"backslash-after-words", "x a\\\nb", `paragraph[0,6) text[0,3)"x a" break[3,5) text[5,6)"b"`},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r, err := parse.Parse(tc.src)
-			if err != nil {
-				t.Fatalf("parse: %v", err)
-			}
-			root := Translate(r.Doc, tc.src, Options{})
-			if len(root.Children) != 1 {
-				t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-			}
-			para := root.Children[0]
-			if para.Type != "paragraph" {
-				t.Fatalf("para.Type: got %q, want %q", para.Type, "paragraph")
-			}
-			if len(para.Children) != 3 {
-				t.Fatalf("para.Children: got %d, want 3 (text, break, text); children: %+v", len(para.Children), para.Children)
-			}
-			if para.Children[0].Type != "text" || para.Children[0].Value != "line1" {
-				t.Errorf("para.Children[0]: got type=%q value=%q, want type=%q value=%q (no trailing whitespace must survive in the preceding text's value)", para.Children[0].Type, para.Children[0].Value, "text", "line1")
-			}
-			if para.Children[1].Type != "break" {
-				t.Errorf("para.Children[1].Type: got %q, want %q", para.Children[1].Type, "break")
-			}
-			if para.Children[2].Type != "text" || para.Children[2].Value != "line2" {
-				t.Errorf("para.Children[2]: got type=%q value=%q, want type=%q value=%q (no leading whitespace must survive in the following text's value)", para.Children[2].Type, para.Children[2].Value, "text", "line2")
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := leafBlocks(t, c.src); !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%q: got %q, want %s", c.src, got, c.want)
 			}
 		})
 	}
