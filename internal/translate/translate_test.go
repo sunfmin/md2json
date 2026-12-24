@@ -1656,6 +1656,7 @@ func TestTranslateDemotedInlineMathIsOneTextPerLine(t *testing.T) {
 		{"blockquote", "> cost $5 and\n> $10", `paragraph[2,19) text[2,13)"cost $5 and" text[16,19)"$10"`},
 		{"list-item", "- cost $5 and\n  $10", `paragraph[2,19) text[2,13)"cost $5 and" text[16,19)"$10"`},
 		{"amid-other-lines", "> a\n> $5 b\n> c\n> $10 d\n> e", `paragraph[2,26) text[2,3)"a" text[6,10)"$5 b" text[13,14)"c" text[17,22)"$10 d" text[25,26)"e"`},
+		{"opening-its-line", "a\n$5 b\n$10", `paragraph[0,10) text[0,1)"a" text[2,6)"$5 b" text[7,10)"$10"`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
