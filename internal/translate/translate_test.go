@@ -1470,7 +1470,7 @@ func TestTranslateIndentedCodeBlockHasNilLangAndMeta(t *testing.T) {
 // GFM alignment is per column on `table` (AlignNone maps to a nil slot, JSON
 // null, never the string "none"); `tableCell` carries no align field.
 func TestTranslateTableAlignIsPerColumnWithNilForNone(t *testing.T) {
-	src := []byte("| a | b | c |\n|:--|---|--:|\n| 1 | 2 | 3 |\n")
+	src := []byte("| a | b | c | d |\n|:--|---|--:|:-:|\n| 1 | 2 | 3 | 4 |\n")
 	r, err := parse.Parse(src)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -1483,8 +1483,8 @@ func TestTranslateTableAlignIsPerColumnWithNilForNone(t *testing.T) {
 	if table.Type != "table" {
 		t.Fatalf("table.Type: got %q, want %q", table.Type, "table")
 	}
-	if len(table.Align) != 3 {
-		t.Fatalf("table.Align: got %d slots, want 3", len(table.Align))
+	if len(table.Align) != 4 {
+		t.Fatalf("table.Align: got %d slots, want 4", len(table.Align))
 	}
 	if table.Align[0] == nil || *table.Align[0] != "left" {
 		t.Errorf("table.Align[0]: got %v, want *\"left\"", table.Align[0])
@@ -1494,6 +1494,9 @@ func TestTranslateTableAlignIsPerColumnWithNilForNone(t *testing.T) {
 	}
 	if table.Align[2] == nil || *table.Align[2] != "right" {
 		t.Errorf("table.Align[2]: got %v, want *\"right\"", table.Align[2])
+	}
+	if table.Align[3] == nil || *table.Align[3] != "center" {
+		t.Errorf("table.Align[3]: got %v, want *\"center\"", table.Align[3])
 	}
 	if len(table.Children) == 0 {
 		t.Fatalf("table.Children: got 0 rows, want >= 1")
