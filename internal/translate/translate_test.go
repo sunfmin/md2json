@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sunfmin/md2json/internal/parse"
@@ -1055,43 +1056,6 @@ func TestTranslateHeadingPositionIncludesAtxMarkers(t *testing.T) {
 	}
 }
 
-// S04 Test (acceptance criterion #4, divergence fixture #4b): the
-// library greedy-matches across the would-be valid inner `$x$` span for
-// input `$ 5 and $x$`. Library emits one InlineMath spanning [0,11) with
-// value ` 5 and $x` (asymmetric trim-halfspace does NOT fire because the
-// last char is `$`, not space). Predicate (i) fails because src[1]=' '
-// (whitespace), so the post-pass demotes the WHOLE span to text covering
-// [0,11). Demote-only: the inner `$x$` is NOT re-promoted to inlineMath.
-// This is the load-bearing divergence vs. pure remark-math pinned in
-// PRD fixture #4b + ADR-0004 Decision 3. Zero inlineMath nodes on the
-// wire; final shape `[text{value:"$ 5 and $x$"}]`.
-func TestTranslateCurrencyPostPassDivergenceFixture(t *testing.T) {
-	src := []byte("$ 5 and $x$")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("Type: got %q, want %q", p.Type, "paragraph")
-	}
-	if len(p.Children) != 1 {
-		t.Fatalf("paragraph.Children: got %d, want 1 (demote-only post-pass collapses the whole greedy match to text; no inner re-promote)", len(p.Children))
-	}
-	c := p.Children[0]
-	if c.Type != "text" {
-		t.Errorf("paragraph.Children[0].Type: got %q, want %q (predicate (i) fails on leading whitespace; demote-only — no inner $x$ re-promote)", c.Type, "text")
-	}
-	if c.Value != "$ 5 and $x$" {
-		t.Errorf("paragraph.Children[0].Value: got %q, want %q (demoted span covers the full original $...$ range, including both $ delimiters and the inner literal $)", c.Value, "$ 5 and $x$")
-	}
-}
-
 // S06 Test (issue 06 acceptance bullet #1, PRD fixture #9 list sub-fixture):
 // inline `$...$` inside a list item's paragraph composes as a child
 // `inlineMath` of that paragraph. Verification slice — exercises the
@@ -1391,7 +1355,7 @@ func TestTranslateDisplayMathInItsContainer(t *testing.T) {
 }
 
 // leafBlocks translates src and returns its leaf blocks in order, each with
-// its children, as `type[start,end)"value"`.
+// its descendants depth-first, as `type[start,end)"value"`.
 func leafBlocks(t *testing.T, src string) []string {
 	t.Helper()
 	r, err := parse.Parse([]byte(src))
@@ -1408,17 +1372,20 @@ func leafBlocks(t *testing.T, src string) []string {
 			}
 			return
 		}
-		got := ""
-		for i, n := range append([]*Node{n}, n.Children...) {
-			if i > 0 {
-				got += " "
-			}
-			got += fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
+		var parts []string
+		var show func(n *Node)
+		show = func(n *Node) {
+			part := fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
 			if n.ValuePresent {
-				got += fmt.Sprintf("%q", n.Value)
+				part += fmt.Sprintf("%q", n.Value)
+			}
+			parts = append(parts, part)
+			for _, c := range n.Children {
+				show(c)
 			}
 		}
-		blocks = append(blocks, got)
+		show(n)
+		blocks = append(blocks, strings.Join(parts, " "))
 	}
 	walk(Translate(r.Doc, []byte(src), Options{}))
 	return blocks
@@ -1466,7 +1433,7 @@ func TestTranslateIndentedCodeBlockHasNilLangAndMeta(t *testing.T) {
 // GFM alignment is per column on `table` (AlignNone maps to a nil slot, JSON
 // null, never the string "none"); `tableCell` carries no align field.
 func TestTranslateTableAlignIsPerColumnWithNilForNone(t *testing.T) {
-	src := []byte("| a | b | c |\n|:--|---|--:|\n| 1 | 2 | 3 |\n")
+	src := []byte("| a | b | c | d |\n|:--|---|--:|:-:|\n| 1 | 2 | 3 | 4 |\n")
 	r, err := parse.Parse(src)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -1479,8 +1446,8 @@ func TestTranslateTableAlignIsPerColumnWithNilForNone(t *testing.T) {
 	if table.Type != "table" {
 		t.Fatalf("table.Type: got %q, want %q", table.Type, "table")
 	}
-	if len(table.Align) != 3 {
-		t.Fatalf("table.Align: got %d slots, want 3", len(table.Align))
+	if len(table.Align) != 4 {
+		t.Fatalf("table.Align: got %d slots, want 4", len(table.Align))
 	}
 	if table.Align[0] == nil || *table.Align[0] != "left" {
 		t.Errorf("table.Align[0]: got %v, want *\"left\"", table.Align[0])
@@ -1490,6 +1457,9 @@ func TestTranslateTableAlignIsPerColumnWithNilForNone(t *testing.T) {
 	}
 	if table.Align[2] == nil || *table.Align[2] != "right" {
 		t.Errorf("table.Align[2]: got %v, want *\"right\"", table.Align[2])
+	}
+	if table.Align[3] == nil || *table.Align[3] != "center" {
+		t.Errorf("table.Align[3]: got %v, want *\"center\"", table.Align[3])
 	}
 	if len(table.Children) == 0 {
 		t.Fatalf("table.Children: got 0 rows, want >= 1")
@@ -1554,7 +1524,9 @@ func TestTranslateClosedDisplayMathEmitsMathNode(t *testing.T) {
 // Inline `$` in one paragraph: predicate-passing inlineMath survives; a span
 // failing the currency predicates is demoted to text and coalesced with its
 // neighbours; the library's greedy match whose predicates pass on the
-// original bytes stays one inlineMath, inner `$` included; an unclosed `$`
+// original bytes stays one inlineMath, inner `$` included; a greedy match that
+// fails them is demoted whole, its inner `$x$` not matched again, unlike
+// remark-math (ADR 0004, Decision 3); an unclosed `$`
 // rides through as text; mismatched braces do not invalidate a match (no
 // LaTeX validation).
 func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
@@ -1567,6 +1539,7 @@ func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
 		{"valid-math-survives", "Use $x$ and $y$.", []string{"text", "inlineMath", "text", "inlineMath", "text"}, []string{"Use ", "x", " and ", "y", "."}},
 		{"currency-demoted-and-coalesced", "It costs $5 and they had $10", []string{"text"}, []string{"It costs $5 and they had $10"}},
 		{"greedy-match-converges", "$5 and $x$", []string{"inlineMath"}, []string{"5 and $x"}},
+		{"greedy-match-demoted-inner-not-rescanned", "$ 5 and $x$", []string{"text"}, []string{"$ 5 and $x$"}},
 		{"closer-before-digit-demoted", "$x$5", []string{"text"}, []string{"$x$5"}},
 		{"unclosed-is-text", "prose $x = 5 still prose", []string{"text"}, []string{"prose $x = 5 still prose"}},
 		{"mismatched-braces-ride-through", "$\\frac{a}{b$", []string{"inlineMath"}, []string{"\\frac{a}{b"}},
@@ -1657,11 +1630,29 @@ func TestTranslateDemotedInlineMathIsOneTextPerLine(t *testing.T) {
 		{"list-item", "- cost $5 and\n  $10", `paragraph[2,19) text[2,13)"cost $5 and" text[16,19)"$10"`},
 		{"amid-other-lines", "> a\n> $5 b\n> c\n> $10 d\n> e", `paragraph[2,26) text[2,3)"a" text[6,10)"$5 b" text[13,14)"c" text[17,22)"$10 d" text[25,26)"e"`},
 		{"opening-its-line", "a\n$5 b\n$10", `paragraph[0,10) text[0,1)"a" text[2,6)"$5 b" text[7,10)"$10"`},
+		{"inside-emphasis", "> *a $5 b\n> $10 c* d", `paragraph[2,20) emphasis[2,18) text[3,9)"a $5 b" text[12,17)"$10 c" text[18,20)" d"`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if got := leafBlocks(t, c.src); !slices.Equal(got, []string{c.want}) {
 				t.Errorf("%q: got %q, want %s", c.src, got, c.want)
+			}
+		})
+	}
+}
+
+// An image with an empty alt is where its alt would be, zero-width past the
+// `![`: at offset 0 it would drag the start of every span around it there.
+func TestTranslateEmptyAltImageKeepsItsPlace(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"image", "x ![](u) y", `paragraph[0,10) text[0,2)"x " image[4,4) text[8,10)" y"`},
+		{"imageReference", "x ![][r]\n\n[r]: u", `paragraph[0,8) text[0,2)"x " imageReference[4,4)`},
+		{"in-a-container", "> x\n> *![](u)*", `paragraph[2,14) text[2,3)"x" emphasis[8,10) image[9,9)`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := leafBlocks(t, c.src); got[0] != c.want {
+				t.Errorf("%q: got %q, want %s", c.src, got[0], c.want)
 			}
 		})
 	}

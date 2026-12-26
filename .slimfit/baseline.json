@@ -1,13 +1,13 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2135,
-      "test_lines": 3443,
-      "tests": 90,
+      "prod_lines": 2127,
+      "test_lines": 3420,
+      "tests": 89,
       "failures": 0,
       "test_seconds": 7.498,
-      "covered_lines": 1042,
-      "uncovered_lines": 25
+      "covered_lines": 1045,
+      "uncovered_lines": 17
     }
   },
   "loosened": [
@@ -178,21 +178,9 @@
     },
     {
       "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/cli::TestOutputFlagWritesEnvelopeToFile",
-      "hash": "e28746f7761c19ab",
-      "reason": "The four output flag forms must replace a seeded file and leave stdout empty. TestEmptyInputNoPositionEmitsEnvelope requires the same bytes on stdout with no output file, so the sinks conflict."
-    },
-    {
-      "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateListOrderedStartAndNilChecked",
       "hash": "b9920cfbdc359077",
       "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 checks JSON type membership across a corpus whose ordered list starts at 1. The Go tree test requires one list, ordered and start values (3 or nil), and two listItems with nil Checked. The JSON walk cannot check those Go pointers."
-    },
-    {
-      "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/cli::TestEmptyStdinOutput",
-      "hash": "42d900a7feb435a8",
-      "reason": "Setups conflict: this runs Run with a buffer stdout and checks exact stdout bytes, empty stderr and exit 0 for three flag sets; the other runs a failing writer and checks exit 1 and a :0:0: stderr line. Folding them changes the writer one of them checks"
     },
     {
       "suite": "go",
@@ -247,6 +235,43 @@
       "seconds": 0.756,
       "suite_seconds": 12.892,
       "reason": "its time is the real go build and link of the release binary, whose flags, stamped version and architecture it reads back; a stand-in go would check none of them"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateHardLineBreakInsertsBreakBetweenTexts",
+      "hash": "7b002b2a360181fa",
+      "reason": "asserts the exact blocks, spans and values around each form of hard break; TestTranslateEveryEmittedNodeHasNonPlaceholderPosition asserts only that no position is 0-0, so none of its assertions map, and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateInlineMathSpanReachesItsDelimiters",
+      "hash": "532c85f794b32375",
+      "reason": "asserts the byte span of a $ match whose delimiters no child reaches, and its demotion around blanks; TestTranslateInlineDollarParagraphChildren asserts types and values of currency cases and no position, so the spans map to nothing there and a merge would hide whether the span or the currency rule failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/cli::TestOutputFlagWritesEnvelopeToFile",
+      "hash": "e28746f7761c19ab",
+      "reason": "The four output flag forms must replace a seeded file and leave stdout empty. TestEmptyInputOutput requires the same bytes on stdout with no output file, so the sinks conflict."
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json::TestCutWaitsForTheRunItsPushMade",
+      "kind": "slow-test",
+      "hash": "b657572bddff103e",
+      "seconds": 0.7030000000000001,
+      "suite_seconds": 11.947,
+      "reason": "its time is the real packaging/release.sh running prepare then wait, with real git making and pushing the tag to a bare origin and one gh stand-in process per listing: GitHub, the go build and the poll's sleep are stood in for or 0 already, and the listings are the case itself (one before the push, two without the run, one with it)"
+    }
+  ],
+  "kept_files": [
+    {
+      "suite": "go",
+      "file": "internal/translate/translate.go",
+      "prod_lines": 703,
+      "commits_90d": 9,
+      "commits_total": 18,
+      "reason": "deep already: one function, Translate, with one production caller (cli), hides the whole goldmark to mdast mapping, positions and math compensations behind one Node tree, and its tests cross that interface; its length is one small mapper per node type and the comments on them, and a split by node type would only spread the mapping. Its one idle part, the empty Options, is not worth rewriting some 40 test calls"
     }
   ],
   "kept_spans": [
@@ -261,8 +286,8 @@
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 27,
-      "test_seconds": 10.566
+      "uncovered_lines": 17,
+      "test_seconds": 11.947
     }
   }
 }

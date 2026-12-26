@@ -273,9 +273,7 @@ func translateChildren(parent ast.Node, src []byte, pt *positionTracker) []*Node
 		// is silent-dropped.
 		if list, ok := c.(*east.FootnoteList); ok {
 			for fn := list.FirstChild(); fn != nil; fn = fn.NextSibling() {
-				if def := translateFootnote(fn, src, pt); def != nil {
-					out = append(out, def)
-				}
+				out = append(out, translateFootnote(fn.(*east.Footnote), src, pt))
 			}
 			continue
 		}
@@ -1093,11 +1091,7 @@ func translateStrikethrough(s *east.Strikethrough, src []byte, pt *positionTrack
 // normal block container; any presentation-only `*east.FootnoteBacklink`
 // goldmark's transformer appended is silent-dropped by translateNode's
 // default arm.
-func translateFootnote(n ast.Node, src []byte, pt *positionTracker) *Node {
-	fn, ok := n.(*east.Footnote)
-	if !ok {
-		return nil
-	}
+func translateFootnote(fn *east.Footnote, src []byte, pt *positionTracker) *Node {
 	label := string(fn.Ref)
 	children := translateChildren(fn, src, pt)
 	startOff, endOff := childrenSpan(children)
@@ -1114,18 +1108,14 @@ func translateFootnote(n ast.Node, src []byte, pt *positionTracker) *Node {
 // identifier, label}`. The goldmark inline node only carries the 1-based
 // `Index`; the source label (e.g. "a") lives on the corresponding
 // `*east.Footnote` in the FootnoteList, harvested into
-// `pt.footnoteLabels` by Translate's pre-pass. If the index is missing
-// from the map (degenerate case — would only happen if the parser emitted
-// a FootnoteLink without a matching definition, which goldmark's parser
-// does not), the reference silent-drops by returning nil.
+// `pt.footnoteLabels` by Translate's pre-pass. The label is always there:
+// goldmark's parser takes a link's Index from the definition it matched, and
+// its transformer keeps every definition a link matched.
 //
 // Position: `Pos()` is where goldmark's footnote parser matched, which is
 // the `!` when one stands before the `[^label]` (it stays text).
 func translateFootnoteLink(f *east.FootnoteLink, src []byte, pt *positionTracker) *Node {
-	label, ok := pt.footnoteLabels[f.Index]
-	if !ok {
-		return nil
-	}
+	label := pt.footnoteLabels[f.Index]
 	start := f.Pos()
 	if src[start] == '!' {
 		start++
@@ -1218,9 +1208,8 @@ func flattenAltText(n ast.Node, src []byte) string {
 // placeholder span. S06 arch-log C8 flagged this as a deferred bug;
 // S10 fixes by recursing.
 //
-// Returns (0, 0) when the parent has no `*ast.Text` descendant at all —
-// matches the (0, 0)-on-empty convention used by `childrenSpan`,
-// `blockOffsets`, and `paragraphOffsets`.
+// Only an image can have no `*ast.Text` descendant at all (an empty alt);
+// its span is zero-width where the alt would be, past the `![`.
 //
 // Sibling to `childrenSpan` below: that one walks already-translated mdast
 // children; this one walks goldmark inline descendants. The pair names the
@@ -1236,7 +1225,8 @@ func textChildrenSpan(parent ast.Node) (start, end int) {
 		}
 	})
 	if start == -1 {
-		return 0, 0
+		start = parent.Pos() + len("![")
+		end = start
 	}
 	return start, end
 }
