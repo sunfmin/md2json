@@ -1,0 +1,28 @@
+{
+  "tree": "8d865efd0753803d68d72eb982624dbe99b16ad2+d1fba762150c532c",
+  "picker": "codex:01a2b485-9125-7b91-871d-dc26a40b532b:default",
+  "author": "claude-code:50386d59-6f6a-5e24-8a76-0165e77d13ab:opus",
+  "picks": {
+    "go": [
+      {
+        "name": "internal/parse/placed.go:20:10: replace != with == in placedBlockParser.Open",
+        "why": "A rejected parser could adjust the shared offset before another parser accepts the block, masking the missing correction on success.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "internal/parse/placed.go:21:38: replace - with + in placedBlockParser.Open",
+        "why": "Only partially consumed tabs expose the direction of the padding correction across the newly wrapped block parsers.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "internal/translate/translate.go:1292:19: replace == with != in containerSpan",
+        "why": "Single-line containers can end at the same offset as their last child, masking an incorrect choice of span.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 79
+}

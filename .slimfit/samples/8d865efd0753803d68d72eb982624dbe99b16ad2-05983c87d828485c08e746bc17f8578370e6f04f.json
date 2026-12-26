@@ -1,0 +1,24 @@
+{
+  "tip": "8d865efd0753803d68d72eb982624dbe99b16ad2",
+  "from": "05983c87d828485c08e746bc17f8578370e6f04f",
+  "pool": 3,
+  "drawn": {
+    "go": [
+      {
+        "name": "internal/translate/translate.go:1309:24: replace == with != in emptyCellOffset",
+        "outcome": "killed",
+        "at": "2:24"
+      },
+      {
+        "name": "internal/translate/translate.go:1221:24: replace + with - in textChildrenSpan",
+        "outcome": "killed",
+        "at": "12:24"
+      },
+      {
+        "name": "internal/translate/translate.go:1323:17: replace == with != in blockOffsets",
+        "outcome": "killed",
+        "at": "3:17"
+      }
+    ]
+  }
+}
