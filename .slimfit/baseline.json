@@ -1,13 +1,13 @@
 {
   "suites": {
     "go": {
-      "prod_lines": 2135,
-      "test_lines": 3443,
+      "prod_lines": 2127,
+      "test_lines": 3441,
       "tests": 90,
       "failures": 0,
       "test_seconds": 7.498,
-      "covered_lines": 1042,
-      "uncovered_lines": 25
+      "covered_lines": 1045,
+      "uncovered_lines": 17
     }
   },
   "loosened": [
@@ -247,6 +247,18 @@
       "seconds": 0.756,
       "suite_seconds": 12.892,
       "reason": "its time is the real go build and link of the release binary, whose flags, stamped version and architecture it reads back; a stand-in go would check none of them"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateHardLineBreakInsertsBreakBetweenTexts",
+      "hash": "7b002b2a360181fa",
+      "reason": "asserts the exact blocks, spans and values around each form of hard break; TestTranslateEveryEmittedNodeHasNonPlaceholderPosition asserts only that no position is 0-0, so none of its assertions map, and folding would bury which behaviour failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateInlineMathSpanReachesItsDelimiters",
+      "hash": "532c85f794b32375",
+      "reason": "asserts the byte span of a $ match whose delimiters no child reaches, and its demotion around blanks; TestTranslateInlineDollarParagraphChildren asserts types and values of currency cases and no position, so the spans map to nothing there and a merge would hide whether the span or the currency rule failed"
     }
   ],
   "kept_spans": [
@@ -261,8 +273,8 @@
   ],
   "measured": {
     "go": {
-      "uncovered_lines": 27,
-      "test_seconds": 10.566
+      "uncovered_lines": 17,
+      "test_seconds": 11.858
     }
   }
 }

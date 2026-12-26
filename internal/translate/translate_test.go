@@ -1056,43 +1056,6 @@ func TestTranslateHeadingPositionIncludesAtxMarkers(t *testing.T) {
 	}
 }
 
-// S04 Test (acceptance criterion #4, divergence fixture #4b): the
-// library greedy-matches across the would-be valid inner `$x$` span for
-// input `$ 5 and $x$`. Library emits one InlineMath spanning [0,11) with
-// value ` 5 and $x` (asymmetric trim-halfspace does NOT fire because the
-// last char is `$`, not space). Predicate (i) fails because src[1]=' '
-// (whitespace), so the post-pass demotes the WHOLE span to text covering
-// [0,11). Demote-only: the inner `$x$` is NOT re-promoted to inlineMath.
-// This is the load-bearing divergence vs. pure remark-math pinned in
-// PRD fixture #4b + ADR-0004 Decision 3. Zero inlineMath nodes on the
-// wire; final shape `[text{value:"$ 5 and $x$"}]`.
-func TestTranslateCurrencyPostPassDivergenceFixture(t *testing.T) {
-	src := []byte("$ 5 and $x$")
-	r, err := parse.Parse(src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	root := Translate(r.Doc, src, Options{})
-
-	if len(root.Children) != 1 {
-		t.Fatalf("root.Children: got %d, want 1", len(root.Children))
-	}
-	p := root.Children[0]
-	if p.Type != "paragraph" {
-		t.Fatalf("Type: got %q, want %q", p.Type, "paragraph")
-	}
-	if len(p.Children) != 1 {
-		t.Fatalf("paragraph.Children: got %d, want 1 (demote-only post-pass collapses the whole greedy match to text; no inner re-promote)", len(p.Children))
-	}
-	c := p.Children[0]
-	if c.Type != "text" {
-		t.Errorf("paragraph.Children[0].Type: got %q, want %q (predicate (i) fails on leading whitespace; demote-only — no inner $x$ re-promote)", c.Type, "text")
-	}
-	if c.Value != "$ 5 and $x$" {
-		t.Errorf("paragraph.Children[0].Value: got %q, want %q (demoted span covers the full original $...$ range, including both $ delimiters and the inner literal $)", c.Value, "$ 5 and $x$")
-	}
-}
-
 // S06 Test (issue 06 acceptance bullet #1, PRD fixture #9 list sub-fixture):
 // inline `$...$` inside a list item's paragraph composes as a child
 // `inlineMath` of that paragraph. Verification slice — exercises the
@@ -1561,7 +1524,9 @@ func TestTranslateClosedDisplayMathEmitsMathNode(t *testing.T) {
 // Inline `$` in one paragraph: predicate-passing inlineMath survives; a span
 // failing the currency predicates is demoted to text and coalesced with its
 // neighbours; the library's greedy match whose predicates pass on the
-// original bytes stays one inlineMath, inner `$` included; an unclosed `$`
+// original bytes stays one inlineMath, inner `$` included; a greedy match that
+// fails them is demoted whole, its inner `$x$` not matched again, unlike
+// remark-math (ADR 0004, Decision 3); an unclosed `$`
 // rides through as text; mismatched braces do not invalidate a match (no
 // LaTeX validation).
 func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
@@ -1574,6 +1539,7 @@ func TestTranslateInlineDollarParagraphChildren(t *testing.T) {
 		{"valid-math-survives", "Use $x$ and $y$.", []string{"text", "inlineMath", "text", "inlineMath", "text"}, []string{"Use ", "x", " and ", "y", "."}},
 		{"currency-demoted-and-coalesced", "It costs $5 and they had $10", []string{"text"}, []string{"It costs $5 and they had $10"}},
 		{"greedy-match-converges", "$5 and $x$", []string{"inlineMath"}, []string{"5 and $x"}},
+		{"greedy-match-demoted-inner-not-rescanned", "$ 5 and $x$", []string{"text"}, []string{"$ 5 and $x$"}},
 		{"closer-before-digit-demoted", "$x$5", []string{"text"}, []string{"$x$5"}},
 		{"unclosed-is-text", "prose $x = 5 still prose", []string{"text"}, []string{"prose $x = 5 still prose"}},
 		{"mismatched-braces-ride-through", "$\\frac{a}{b$", []string{"inlineMath"}, []string{"\\frac{a}{b"}},
