@@ -108,7 +108,7 @@ func newGoldmarkWith(extras ...goldmark.Extender) goldmark.Markdown {
 	// (ADR-0004 Decision 5).
 	exts = append(exts, extension.GFM, extension.Footnote, mathExtender{})
 	exts = append(exts, extras...)
-	return goldmark.New(goldmark.WithExtensions(exts...))
+	return goldmark.New(goldmark.WithParser(newParser()), goldmark.WithExtensions(exts...))
 }
 
 // Result is the typed return of Parse: the goldmark document root plus the

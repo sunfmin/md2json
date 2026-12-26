@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/sunfmin/md2json/internal/parse"
@@ -1341,7 +1340,7 @@ func TestTranslateDisplayMathInItsContainer(t *testing.T) {
 		{"tab-in-blockquote", ">\t$$x", []string{`paragraph[2,5) text[2,5)"$$x"`}},
 		{"tab-overshoots-source", "   >\t$$", []string{`paragraph[5,7) text[5,7)"$$"`}},
 		{"tab-overshoots-to-later-dollars", "   >\t$$a$$", []string{`paragraph[5,10) text[5,10)"$$a$$"`}},
-		{"closed-empty-blockquote", "> $$\n> $$\n", []string{`math[0,0)""`}},
+		{"closed-empty-blockquote", "> $$\n> $$\n", []string{`math[2,4)""`}},
 		{"closed-blockquote", "> $$\n> x\n> $$\n", []string{`math[5,9)"x\n"`}},
 		{"closed-list-item", "- $$\n  x\n  $$\n", []string{`math[5,9)"x\n"`}},
 	}
@@ -1372,23 +1371,23 @@ func leafBlocks(t *testing.T, src string) []string {
 			}
 			return
 		}
-		var parts []string
-		var show func(n *Node)
-		show = func(n *Node) {
-			part := fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
-			if n.ValuePresent {
-				part += fmt.Sprintf("%q", n.Value)
-			}
-			parts = append(parts, part)
-			for _, c := range n.Children {
-				show(c)
-			}
-		}
-		show(n)
-		blocks = append(blocks, strings.Join(parts, " "))
+		blocks = append(blocks, spans(n))
 	}
 	walk(Translate(r.Doc, []byte(src), Options{}))
 	return blocks
+}
+
+// spans returns n and its descendants depth-first, each as
+// `type[start,end)"value"`.
+func spans(n *Node) string {
+	out := fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
+	if n.ValuePresent {
+		out += fmt.Sprintf("%q", n.Value)
+	}
+	for _, c := range n.Children {
+		out += " " + spans(c)
+	}
+	return out
 }
 
 // Indented code carries `lang` and `meta` nil (`null` on the wire) and the
@@ -1653,6 +1652,40 @@ func TestTranslateEmptyAltImageKeepsItsPlace(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := leafBlocks(t, c.src); got[0] != c.want {
 				t.Errorf("%q: got %q, want %s", c.src, got[0], c.want)
+			}
+		})
+	}
+}
+
+// A node with nothing in it still has its own place, and a container starts
+// at its own marker, so neither reaches back over the text before it.
+func TestTranslateChildlessNodeKeepsItsPlace(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"table-cell", "| a |  |\n|---|---|", `table[3,10) tableRow[3,10) tableCell[5,6) text[5,6)"a" tableCell[10,10)`},
+		{"table-cell-left-out", "|a|b|\n|-|-|\n|c|", `table[3,18) tableRow[3,7) tableCell[4,5) text[4,5)"a" tableCell[6,7) text[6,7)"b" tableRow[15,18) tableCell[16,17) text[16,17)"c" tableCell[18,18)`},
+		{"link", "*[](u)*", `paragraph[3,10) emphasis[3,5) link[4,4)`},
+		{"list-item", "- a\n-", `list[3,8) listItem[3,6) paragraph[5,6) text[5,6)"a" listItem[7,8)`},
+		{"list-item-behind-a-tab", ">\t-\n\nb", `blockquote[3,6) list[5,6) listItem[5,6)`},
+		{"blockquote", ">", `blockquote[3,4)`},
+		{"blockquote-behind-a-tab", "-\t>\n", `list[3,6) listItem[3,6) blockquote[5,6)`},
+		{"heading", "> #", `blockquote[3,6) heading[5,6)`},
+		{"heading-in-its-container", ">> # a", `blockquote[3,9) blockquote[4,9) heading[4,9) text[8,9)"a"`},
+		{"code", "- ```go\n  ```", `list[3,10) listItem[3,10) code[5,10)""`},
+		{"footnoteDefinition", "[^a]:\n\n[^a]", `footnoteDefinition[3,8)`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte("x\n\n" + c.src)
+			r, err := parse.Parse(src)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			var got []string
+			for _, n := range Translate(r.Doc, src, Options{}).Children {
+				got = append(got, spans(n))
+			}
+			if !slices.Contains(got, c.want) {
+				t.Errorf("%q:\n got %q\nwant %s", src, got, c.want)
 			}
 		})
 	}

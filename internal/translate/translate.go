@@ -440,7 +440,7 @@ func translateMath(m *parse.MathBlock, src []byte, pt *positionTracker) *Node {
 	}
 	lines := m.Lines()
 	value := string(lines.Value(src))
-	startOff, endOff := blockOffsets(lines, src)
+	startOff, endOff := blockOffsets(m, src)
 	return &Node{
 		Type:         "math",
 		Value:        value,
@@ -489,7 +489,7 @@ func translateInlineMath(im *mathjax.InlineMath, src []byte, pt *positionTracker
 // at the beginning of the line containing `lines[0]`; end anchors at
 // `lines[last].Stop`.
 func translateHeading(h *ast.Heading, src []byte, pt *positionTracker) *Node {
-	startOff, endOff := blockOffsets(h.Lines(), src)
+	startOff, endOff := blockOffsets(h, src)
 	return &Node{
 		Type:     "heading",
 		Depth:    h.Level,
@@ -537,7 +537,7 @@ func translateEmphasis(e *ast.Emphasis, src []byte, pt *positionTracker) *Node {
 		t = "strong"
 	}
 	children := translateChildren(e, src, pt)
-	startOff, endOff := spanWithDelimiter(children, e.Level, len(src))
+	startOff, endOff := spanWithDelimiter(children, e.Pos(), e.Level, len(src))
 	return &Node{
 		Type:     t,
 		Children: children,
@@ -556,11 +556,10 @@ func translateEmphasis(e *ast.Emphasis, src []byte, pt *positionTracker) *Node {
 //     between items) → `spread: false`, loose → `spread: true`. (mdast names
 //     the loose case `spread: true`; goldmark names the inverse `IsTight`.)
 //
-// Position spans the union of the child listItem positions (goldmark does not
-// store a per-list segment of its own).
+// Position starts at the first item's marker (`containerSpan`).
 func translateList(l *ast.List, src []byte, pt *positionTracker) *Node {
 	children := translateChildren(l, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := containerSpan(l, children, src)
 	var start *int
 	ordered := l.IsOrdered()
 	if ordered {
@@ -597,7 +596,7 @@ func translateList(l *ast.List, src []byte, pt *positionTracker) *Node {
 func translateListItem(li *ast.ListItem, src []byte, pt *positionTracker) *Node {
 	checked := extractTaskCheckboxChecked(li)
 	children := translateChildren(li, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := containerSpan(li, children, src)
 	return &Node{
 		Type:     "listItem",
 		Spread:   false,
@@ -652,15 +651,10 @@ func translateTextBlock(tb *ast.TextBlock, src []byte, pt *positionTracker) *Nod
 }
 
 // translateBlockquote maps `*ast.Blockquote` → `blockquote{children}`.
-// goldmark does not expose a per-blockquote segment; the position is derived
-// from the union of children spans. The `>` marker is therefore NOT included
-// in the position — mdast convention varies here, and the existing fixtures
-// at S05 all use --no-position so the question is moot. Revisit in S10 (the
-// position-info pinning slice) if a default-mode fixture needs to assert the
-// marker-inclusion contract.
+// Position starts at the first `>` (`containerSpan`).
 func translateBlockquote(bq *ast.Blockquote, src []byte, pt *positionTracker) *Node {
 	children := translateChildren(bq, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := containerSpan(bq, children, src)
 	return &Node{
 		Type:     "blockquote",
 		Children: children,
@@ -697,7 +691,7 @@ func translateThematicBreak(tb *ast.ThematicBreak, src []byte, pt *positionTrack
 // preservation" preserves every content line's trailing `\n` including the
 // final line's `\n` and excludes the closing fence.
 func translateFencedCodeBlock(f *ast.FencedCodeBlock, src []byte, pt *positionTracker) *Node {
-	startOff, endOff := blockOffsets(f.Lines(), src)
+	startOff, endOff := blockOffsets(f, src)
 	var lang *string
 	var meta *string
 	if f.Info != nil {
@@ -745,7 +739,7 @@ func translateFencedCodeBlock(f *ast.FencedCodeBlock, src []byte, pt *positionTr
 // `Lines().Value(src)` already produces (goldmark stores per-line segments
 // that start at the column-5 byte of each indented line).
 func translateCodeBlock(c *ast.CodeBlock, src []byte, pt *positionTracker) *Node {
-	startOff, endOff := blockOffsets(c.Lines(), src)
+	startOff, endOff := blockOffsets(c, src)
 	return &Node{
 		Type:         "code",
 		Lang:         nil,
@@ -764,7 +758,7 @@ func translateCodeBlock(c *ast.CodeBlock, src []byte, pt *positionTracker) *Node
 // Per CONTEXT.md "Text/Code value preservation": no entity expansion, no
 // tag-name lowercasing, no whitespace normalization — bytes flow through.
 func translateHTMLBlock(h *ast.HTMLBlock, src []byte, pt *positionTracker) *Node {
-	startOff, endOff := blockOffsets(h.Lines(), src)
+	startOff, endOff := blockOffsets(h, src)
 	value := string(h.Lines().Value(src))
 	if h.HasClosure() {
 		value += string(h.ClosureLine.Value(src))
@@ -834,7 +828,7 @@ func translateCodeSpan(c *ast.CodeSpan, src []byte, pt *positionTracker) *Node {
 // (mdast convention).
 func translateLink(l *ast.Link, src []byte, pt *positionTracker) *Node {
 	children := translateChildren(l, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := childrenSpan(children, l.Pos())
 	if l.Reference != nil {
 		return &Node{
 			Type:          "linkReference",
@@ -862,7 +856,7 @@ func translateLink(l *ast.Link, src []byte, pt *positionTracker) *Node {
 // (lower-cased, whitespace-collapsed per CommonMark §4.7); the label
 // preserves the raw label text.
 func translateLinkReferenceDefinition(d *ast.LinkReferenceDefinition, src []byte, pt *positionTracker) *Node {
-	startOff, endOff := blockOffsets(d.Lines(), src)
+	startOff, endOff := blockOffsets(d, src)
 	return &Node{
 		Type:       "definition",
 		Identifier: identifierFromLabel(d.Label),
@@ -944,12 +938,11 @@ func translateImage(i *ast.Image, src []byte, pt *positionTracker) *Node {
 // for `AlignNone` — mdast's convention is JSON `null` there, not the string
 // `"none"`.
 //
-// Position spans the union of children spans; goldmark's Table does not
-// expose its own segment.
+// Position starts where the header row does (`containerSpan`).
 func translateTable(t *east.Table, src []byte, pt *positionTracker) *Node {
 	align := alignmentsToMdast(t.Alignments)
 	children := translateChildren(t, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := containerSpan(t, children, src)
 	return &Node{
 		Type:     "table",
 		Align:    align,
@@ -964,7 +957,7 @@ func translateTable(t *east.Table, src []byte, pt *positionTracker) *Node {
 // convention. The TableRow's children are the `*east.TableCell`s.
 func translateTableRow(row ast.Node, src []byte, pt *positionTracker) *Node {
 	children := translateChildren(row, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := containerSpan(row, children, src)
 	return &Node{
 		Type:     "tableRow",
 		Children: children,
@@ -986,7 +979,7 @@ func translateTableRow(row ast.Node, src []byte, pt *positionTracker) *Node {
 // those as for any other inline container.
 func translateTableCell(cell *east.TableCell, src []byte, pt *positionTracker) *Node {
 	children := translateChildren(cell, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := childrenSpan(children, emptyCellOffset(cell, src))
 	return &Node{
 		Type:     "tableCell",
 		Children: children,
@@ -1074,7 +1067,7 @@ func translateAutoLink(a *ast.AutoLink, src []byte, pt *positionTracker) *Node {
 func translateStrikethrough(s *east.Strikethrough, src []byte, pt *positionTracker) *Node {
 	children := translateChildren(s, src, pt)
 	const delim = 2 // length of `~~`
-	startOff, endOff := spanWithDelimiter(children, delim, len(src))
+	startOff, endOff := spanWithDelimiter(children, s.Pos(), delim, len(src))
 	return &Node{
 		Type:     "delete",
 		Children: children,
@@ -1094,7 +1087,7 @@ func translateStrikethrough(s *east.Strikethrough, src []byte, pt *positionTrack
 func translateFootnote(fn *east.Footnote, src []byte, pt *positionTracker) *Node {
 	label := string(fn.Ref)
 	children := translateChildren(fn, src, pt)
-	startOff, endOff := childrenSpan(children)
+	startOff, endOff := containerSpan(fn, children, src)
 	return &Node{
 		Type:       "footnoteDefinition",
 		Identifier: label,
@@ -1266,8 +1259,8 @@ func walkTextSegments(parent ast.Node, fn func(seg textm.Segment)) {
 // Both `*ast.Emphasis` and `*east.Strikethrough` are `BaseInline`s with no
 // segment accessor of their own; this helper is the named seam where their
 // position math lives.
-func spanWithDelimiter(children []*Node, delim, srcLen int) (start, end int) {
-	start, end = childrenSpan(children)
+func spanWithDelimiter(children []*Node, pos, delim, srcLen int) (start, end int) {
+	start, end = childrenSpan(children, pos)
 	start -= delim
 	end += delim
 	if start < 0 {
@@ -1280,40 +1273,59 @@ func spanWithDelimiter(children []*Node, delim, srcLen int) (start, end int) {
 }
 
 // childrenSpan returns the minimum start offset and maximum end offset across
-// the children's positions.
-func childrenSpan(children []*Node) (start, end int) {
+// the children's positions; with no children, the zero-width span at pos.
+func childrenSpan(children []*Node, pos int) (start, end int) {
 	if len(children) == 0 {
-		return 0, 0
+		return pos, pos
 	}
-	start, end = -1, -1
-	for _, c := range children {
-		if c.Position == nil {
-			continue
-		}
-		if start == -1 || c.Position.Start.Offset < start {
-			start = c.Position.Start.Offset
-		}
-		if end == -1 || c.Position.End.Offset > end {
-			end = c.Position.End.Offset
-		}
-	}
-	if start == -1 {
-		return 0, 0
+	start, end = children[0].Position.Start.Offset, children[0].Position.End.Offset
+	for _, c := range children[1:] {
+		start = min(start, c.Position.Start.Offset)
+		end = max(end, c.Position.End.Offset)
 	}
 	return start, end
 }
 
+// containerSpan returns the byte-offset range of a block that holds blocks:
+// from where it opens, its own marker, to the end of its last child.
+func containerSpan(n ast.Node, children []*Node, src []byte) (start, end int) {
+	if len(children) == 0 {
+		return openingLine(n, src)
+	}
+	_, end = childrenSpan(children, n.Pos())
+	return n.Pos(), end
+}
+
+// openingLine returns the byte-offset range of a block with nothing in it:
+// from where it opens to the end of that line.
+func openingLine(n ast.Node, src []byte) (start, end int) {
+	return n.Pos(), lineEndOffset(src, n.Pos())
+}
+
+// emptyCellOffset returns where a table cell with no content stands: where
+// its content would be, or the end of its row for a cell the row leaves out,
+// which goldmark adds with no line of its own.
+func emptyCellOffset(cell *east.TableCell, src []byte) int {
+	if cell.Lines().Len() == 0 {
+		return lineEndOffset(src, cell.Parent().Pos())
+	}
+	return cell.Lines().At(0).Start
+}
+
 // blockOffsets returns the byte-offset range a heading-style block spans in
 // source. The start is anchored at the beginning of the line containing the
-// first content segment (so the `#` markers of an ATX heading are included);
-// the end is the stop offset of the last content segment.
-func blockOffsets(lines *textm.Segments, src []byte) (start, end int) {
-	if lines == nil || lines.Len() == 0 {
-		return 0, 0
+// first content segment (so the `#` markers of an ATX heading are included),
+// or where its container opens on that line;
+// the end is the stop offset of the last content segment. A block with no
+// content (`#`, a fence closed at once) spans its opening line.
+func blockOffsets(n ast.Node, src []byte) (start, end int) {
+	lines := n.Lines()
+	if lines.Len() == 0 {
+		return openingLine(n, src)
 	}
 	first := lines.At(0)
 	last := lines.At(lines.Len() - 1)
-	start = lineStartOffset(src, first.Start)
+	start = max(lineStartOffset(src, first.Start), n.Parent().Pos())
 	end = last.Stop
 	return start, end
 }
