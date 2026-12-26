@@ -1108,18 +1108,14 @@ func translateFootnote(fn *east.Footnote, src []byte, pt *positionTracker) *Node
 // identifier, label}`. The goldmark inline node only carries the 1-based
 // `Index`; the source label (e.g. "a") lives on the corresponding
 // `*east.Footnote` in the FootnoteList, harvested into
-// `pt.footnoteLabels` by Translate's pre-pass. If the index is missing
-// from the map (degenerate case — would only happen if the parser emitted
-// a FootnoteLink without a matching definition, which goldmark's parser
-// does not), the reference silent-drops by returning nil.
+// `pt.footnoteLabels` by Translate's pre-pass. The label is always there:
+// goldmark's parser takes a link's Index from the definition it matched, and
+// its transformer keeps every definition a link matched.
 //
 // Position: `Pos()` is where goldmark's footnote parser matched, which is
 // the `!` when one stands before the `[^label]` (it stays text).
 func translateFootnoteLink(f *east.FootnoteLink, src []byte, pt *positionTracker) *Node {
-	label, ok := pt.footnoteLabels[f.Index]
-	if !ok {
-		return nil
-	}
+	label := pt.footnoteLabels[f.Index]
 	start := f.Pos()
 	if src[start] == '!' {
 		start++
