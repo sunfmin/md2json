@@ -2,8 +2,8 @@
   "suites": {
     "go": {
       "prod_lines": 2127,
-      "test_lines": 3441,
-      "tests": 90,
+      "test_lines": 3420,
+      "tests": 89,
       "failures": 0,
       "test_seconds": 7.498,
       "covered_lines": 1045,
@@ -178,21 +178,9 @@
     },
     {
       "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/cli::TestOutputFlagWritesEnvelopeToFile",
-      "hash": "e28746f7761c19ab",
-      "reason": "The four output flag forms must replace a seeded file and leave stdout empty. TestEmptyInputNoPositionEmitsEnvelope requires the same bytes on stdout with no output file, so the sinks conflict."
-    },
-    {
-      "suite": "go",
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateListOrderedStartAndNilChecked",
       "hash": "b9920cfbdc359077",
       "reason": "TestEveryEmittedTypeIsInMdastNodeSetV1 checks JSON type membership across a corpus whose ordered list starts at 1. The Go tree test requires one list, ordered and start values (3 or nil), and two listItems with nil Checked. The JSON walk cannot check those Go pointers."
-    },
-    {
-      "suite": "go",
-      "test": "github.com/sunfmin/md2json/internal/cli::TestEmptyStdinOutput",
-      "hash": "42d900a7feb435a8",
-      "reason": "Setups conflict: this runs Run with a buffer stdout and checks exact stdout bytes, empty stderr and exit 0 for three flag sets; the other runs a failing writer and checks exit 1 and a :0:0: stderr line. Folding them changes the writer one of them checks"
     },
     {
       "suite": "go",
@@ -259,6 +247,12 @@
       "test": "github.com/sunfmin/md2json/internal/translate::TestTranslateInlineMathSpanReachesItsDelimiters",
       "hash": "532c85f794b32375",
       "reason": "asserts the byte span of a $ match whose delimiters no child reaches, and its demotion around blanks; TestTranslateInlineDollarParagraphChildren asserts types and values of currency cases and no position, so the spans map to nothing there and a merge would hide whether the span or the currency rule failed"
+    },
+    {
+      "suite": "go",
+      "test": "github.com/sunfmin/md2json/internal/cli::TestOutputFlagWritesEnvelopeToFile",
+      "hash": "e28746f7761c19ab",
+      "reason": "The four output flag forms must replace a seeded file and leave stdout empty. TestEmptyInputOutput requires the same bytes on stdout with no output file, so the sinks conflict."
     }
   ],
   "kept_spans": [
@@ -274,7 +268,7 @@
   "measured": {
     "go": {
       "uncovered_lines": 17,
-      "test_seconds": 11.858
+      "test_seconds": 11.947
     }
   }
 }

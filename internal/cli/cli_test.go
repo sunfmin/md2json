@@ -31,9 +31,15 @@ const wantEnvelopeNoPosition = `{"frontmatter":null,"ast":{"type":"root","childr
 // `md2json < empty.md`: same envelope but with a zero-width `position` on root.
 const wantEnvelopeDefault = `{"frontmatter":null,"ast":{"type":"root","children":[],"position":{"start":{"line":1,"column":1,"offset":0},"end":{"line":1,"column":1,"offset":0}}}}`
 
-// Empty stdin has a zero-width root position in both envelope formats.
+// Empty input has a zero-width root position in both envelope formats, and none
+// under --no-position (the v1 ship criterion's first half), whether it comes
+// from stdin, from the `-` stdin sentinel or from a positional FILE.
 // With --frontmatter-only the entire output is the literal null.
-func TestEmptyStdinOutput(t *testing.T) {
+func TestEmptyInputOutput(t *testing.T) {
+	emptyFile := t.TempDir() + "/any.md"
+	if err := os.WriteFile(emptyFile, nil, 0o644); err != nil {
+		t.Fatalf("write temp file: %v", err)
+	}
 	var pretty bytes.Buffer
 	if err := json.Indent(&pretty, []byte(wantEnvelopeDefault), "", "  "); err != nil {
 		t.Fatal(err)
@@ -46,6 +52,9 @@ func TestEmptyStdinOutput(t *testing.T) {
 		{"default", []string{"md2json"}, wantEnvelopeDefault},
 		{"pretty", []string{"md2json", "--pretty"}, pretty.String()},
 		{"frontmatter-only", []string{"md2json", "--frontmatter-only"}, "null"},
+		{"no-position-stdin", []string{"md2json", "--no-position"}, wantEnvelopeNoPosition},
+		{"no-position-dash-sentinel", []string{"md2json", "--no-position", "-"}, wantEnvelopeNoPosition},
+		{"no-position-file", []string{"md2json", "--no-position", emptyFile}, wantEnvelopeNoPosition},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			stdout, stderr, exit := run(t, c.argv, "")
@@ -308,39 +317,6 @@ func TestDoubleDashMakesFlagLikeArgumentAPath(t *testing.T) {
 	want := `{"frontmatter":null,"ast":{"type":"root","children":[{"type":"heading","depth":1,"children":[{"type":"text","value":"h"}]}]}}`
 	if stdout != want || stderr != "" || exit != 0 {
 		t.Errorf("got stdout %q, stderr %q, exit %d; want stdout %q", stdout, stderr, exit, want)
-	}
-}
-
-// Empty input under `--no-position` emits exactly the no-position envelope,
-// exit 0, whether it comes from stdin, from the `-` stdin sentinel, or from
-// a positional FILE read off disk. The first is the v1 ship criterion's
-// first half.
-func TestEmptyInputNoPositionEmitsEnvelope(t *testing.T) {
-	emptyFile := t.TempDir() + "/any.md"
-	if err := os.WriteFile(emptyFile, nil, 0o644); err != nil {
-		t.Fatalf("write temp file: %v", err)
-	}
-	cases := []struct {
-		name string
-		argv []string
-	}{
-		{"stdin", []string{"md2json", "--no-position"}},
-		{"dash-sentinel", []string{"md2json", "--no-position", "-"}},
-		{"positional-file", []string{"md2json", "--no-position", emptyFile}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			stdout, stderr, exit := run(t, c.argv, "")
-			if stdout != wantEnvelopeNoPosition {
-				t.Errorf("stdout mismatch\n  got:  %q\n  want: %q", stdout, wantEnvelopeNoPosition)
-			}
-			if stderr != "" {
-				t.Errorf("stderr should be empty, got %q", stderr)
-			}
-			if exit != 0 {
-				t.Errorf("exit code: got %d, want 0", exit)
-			}
-		})
 	}
 }
 
