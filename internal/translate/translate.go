@@ -273,9 +273,7 @@ func translateChildren(parent ast.Node, src []byte, pt *positionTracker) []*Node
 		// is silent-dropped.
 		if list, ok := c.(*east.FootnoteList); ok {
 			for fn := list.FirstChild(); fn != nil; fn = fn.NextSibling() {
-				if def := translateFootnote(fn, src, pt); def != nil {
-					out = append(out, def)
-				}
+				out = append(out, translateFootnote(fn.(*east.Footnote), src, pt))
 			}
 			continue
 		}
@@ -1093,11 +1091,7 @@ func translateStrikethrough(s *east.Strikethrough, src []byte, pt *positionTrack
 // normal block container; any presentation-only `*east.FootnoteBacklink`
 // goldmark's transformer appended is silent-dropped by translateNode's
 // default arm.
-func translateFootnote(n ast.Node, src []byte, pt *positionTracker) *Node {
-	fn, ok := n.(*east.Footnote)
-	if !ok {
-		return nil
-	}
+func translateFootnote(fn *east.Footnote, src []byte, pt *positionTracker) *Node {
 	label := string(fn.Ref)
 	children := translateChildren(fn, src, pt)
 	startOff, endOff := childrenSpan(children)
