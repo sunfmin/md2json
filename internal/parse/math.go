@@ -16,7 +16,7 @@ type mathExtender struct{}
 
 func (mathExtender) Extend(m goldmark.Markdown) {
 	m.Parser().AddOptions(
-		parser.WithBlockParsers(util.Prioritized(mathBlockParser{mathjax.NewMathJaxBlockParser()}, 701)),
+		parser.WithBlockParsers(util.Prioritized(placedBlockParser{mathBlockParser{mathjax.NewMathJaxBlockParser()}}, 701)),
 		parser.WithInlineParsers(util.Prioritized(mathjax.NewInlineMathParser(), 501)),
 	)
 }
@@ -28,20 +28,15 @@ type MathBlock struct {
 	Closed bool
 }
 
-// mathBlockParser corrects the library's block parser where it panics, loses
-// text or misplaces the block, and makes its nodes MathBlocks.
+// mathBlockParser corrects the library's block parser where it panics or
+// loses text, and makes its nodes MathBlocks.
 type mathBlockParser struct{ parser.BlockParser }
 
-// Open takes the line's padding (a tab partly taken by a container's marker)
-// out of the block offset once the library has read it: goldmark sets the
-// node's Pos from that offset after Open, counting it in source bytes.
 func (p mathBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Context) (ast.Node, parser.State) {
 	node, state := p.BlockParser.Open(parent, reader, pc)
 	if node == nil {
 		return nil, state
 	}
-	_, segment := reader.PeekLine()
-	pc.SetBlockOffset(pc.BlockOffset() - segment.Padding)
 	return &MathBlock{}, state
 }
 
