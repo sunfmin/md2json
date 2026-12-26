@@ -264,6 +264,16 @@
       "reason": "its time is the real packaging/release.sh running prepare then wait, with real git making and pushing the tag to a bare origin and one gh stand-in process per listing: GitHub, the go build and the poll's sleep are stood in for or 0 already, and the listings are the case itself (one before the push, two without the run, one with it)"
     }
   ],
+  "kept_files": [
+    {
+      "suite": "go",
+      "file": "internal/translate/translate.go",
+      "prod_lines": 703,
+      "commits_90d": 9,
+      "commits_total": 18,
+      "reason": "deep already: one function, Translate, with one production caller (cli), hides the whole goldmark to mdast mapping, positions and math compensations behind one Node tree, and its tests cross that interface; its length is one small mapper per node type and the comments on them, and a split by node type would only spread the mapping. Its one idle part, the empty Options, is not worth rewriting some 40 test calls"
+    }
+  ],
   "kept_spans": [
     {
       "suite": "go",
