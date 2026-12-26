@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sunfmin/md2json/internal/parse"
@@ -1391,7 +1392,7 @@ func TestTranslateDisplayMathInItsContainer(t *testing.T) {
 }
 
 // leafBlocks translates src and returns its leaf blocks in order, each with
-// its children, as `type[start,end)"value"`.
+// its descendants depth-first, as `type[start,end)"value"`.
 func leafBlocks(t *testing.T, src string) []string {
 	t.Helper()
 	r, err := parse.Parse([]byte(src))
@@ -1408,17 +1409,20 @@ func leafBlocks(t *testing.T, src string) []string {
 			}
 			return
 		}
-		got := ""
-		for i, n := range append([]*Node{n}, n.Children...) {
-			if i > 0 {
-				got += " "
-			}
-			got += fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
+		var parts []string
+		var show func(n *Node)
+		show = func(n *Node) {
+			part := fmt.Sprintf("%s[%d,%d)", n.Type, n.Position.Start.Offset, n.Position.End.Offset)
 			if n.ValuePresent {
-				got += fmt.Sprintf("%q", n.Value)
+				part += fmt.Sprintf("%q", n.Value)
+			}
+			parts = append(parts, part)
+			for _, c := range n.Children {
+				show(c)
 			}
 		}
-		blocks = append(blocks, got)
+		show(n)
+		blocks = append(blocks, strings.Join(parts, " "))
 	}
 	walk(Translate(r.Doc, []byte(src), Options{}))
 	return blocks
@@ -1657,6 +1661,7 @@ func TestTranslateDemotedInlineMathIsOneTextPerLine(t *testing.T) {
 		{"list-item", "- cost $5 and\n  $10", `paragraph[2,19) text[2,13)"cost $5 and" text[16,19)"$10"`},
 		{"amid-other-lines", "> a\n> $5 b\n> c\n> $10 d\n> e", `paragraph[2,26) text[2,3)"a" text[6,10)"$5 b" text[13,14)"c" text[17,22)"$10 d" text[25,26)"e"`},
 		{"opening-its-line", "a\n$5 b\n$10", `paragraph[0,10) text[0,1)"a" text[2,6)"$5 b" text[7,10)"$10"`},
+		{"inside-emphasis", "> *a $5 b\n> $10 c* d", `paragraph[2,20) emphasis[2,18) text[3,9)"a $5 b" text[12,17)"$10 c" text[18,20)" d"`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
