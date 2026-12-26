@@ -1674,3 +1674,20 @@ func TestTranslateDemotedInlineMathIsOneTextPerLine(t *testing.T) {
 		})
 	}
 }
+
+// An image with an empty alt is where its alt would be, zero-width past the
+// `![`: at offset 0 it would drag the start of every span around it there.
+func TestTranslateEmptyAltImageKeepsItsPlace(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"image", "x ![](u) y", `paragraph[0,10) text[0,2)"x " image[4,4) text[8,10)" y"`},
+		{"imageReference", "x ![][r]\n\n[r]: u", `paragraph[0,8) text[0,2)"x " imageReference[4,4)`},
+		{"in-a-container", "> x\n> *![](u)*", `paragraph[2,14) text[2,3)"x" emphasis[8,10) image[9,9)`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := leafBlocks(t, c.src); got[0] != c.want {
+				t.Errorf("%q: got %q, want %s", c.src, got[0], c.want)
+			}
+		})
+	}
+}

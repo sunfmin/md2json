@@ -1208,9 +1208,8 @@ func flattenAltText(n ast.Node, src []byte) string {
 // placeholder span. S06 arch-log C8 flagged this as a deferred bug;
 // S10 fixes by recursing.
 //
-// Returns (0, 0) when the parent has no `*ast.Text` descendant at all —
-// matches the (0, 0)-on-empty convention used by `childrenSpan`,
-// `blockOffsets`, and `paragraphOffsets`.
+// Only an image can have no `*ast.Text` descendant at all (an empty alt);
+// its span is zero-width where the alt would be, past the `![`.
 //
 // Sibling to `childrenSpan` below: that one walks already-translated mdast
 // children; this one walks goldmark inline descendants. The pair names the
@@ -1226,7 +1225,8 @@ func textChildrenSpan(parent ast.Node) (start, end int) {
 		}
 	})
 	if start == -1 {
-		return 0, 0
+		start = parent.Pos() + len("![")
+		end = start
 	}
 	return start, end
 }
